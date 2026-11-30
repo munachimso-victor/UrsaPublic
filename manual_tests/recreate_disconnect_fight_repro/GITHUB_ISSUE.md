@@ -116,6 +116,8 @@ kubectl --context its1 get managedclusters -L name
 ```bash
 chmod +x fight_test.sh
 ./fight_test.sh old.yaml new.yaml 5
+# fight_test.sh recreates with delete + apply; kubectl replace --force does the same in one command
+# (both methods lead to the same race on the edges, see https://github.com/kubestellar/kubestellar/issues/4062)
 ```
 
 (about 15 minutes per round)

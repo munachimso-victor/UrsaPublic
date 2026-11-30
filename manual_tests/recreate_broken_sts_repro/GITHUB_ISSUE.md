@@ -1,7 +1,5 @@
 # GitHub-ready text for kubestellar/kubestellar
 
-**Suggested title:**
-
 `[Bug]: Recreating a broken StatefulSet on the WDS does not fix it on the edges (sub-issue of #4062)`
 
 Sub-issue of: #4062 (a recreate on the WDS is delivered to the edges as an in-place update)
@@ -124,6 +122,7 @@ The new revision exists, but the current revision stays the old one and both Pod
 ```bash
 kubectl --context control -n recreate delete -f new.yaml --cascade=foreground --wait=true
 kubectl --context control -n recreate apply -f new.yaml
+# Same recreate in one command: kubectl --context control -n recreate replace --force -f new.yaml
 sleep 30
 kubectl --context control -n recreate get sts broken-sts \
   -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
@@ -167,6 +166,8 @@ Every edge crash-loops, as in 3.1.
 kubectl --context wds1 -n recreate get sts broken-sts -o jsonpath='WDS uid before: {.metadata.uid}{"\n"}'
 kubectl --context wds1 -n recreate delete -f old.yaml --cascade=foreground --wait=true
 kubectl --context wds1 -n recreate apply -f new.yaml
+# Same recreate in one command: kubectl --context wds1 -n recreate replace --force -f new.yaml
+# (both methods lead to the same race on the edges, see https://github.com/kubestellar/kubestellar/issues/4062)
 kubectl --context wds1 -n recreate get sts broken-sts -o jsonpath='WDS uid after:  {.metadata.uid}{"\n"}'
 sleep 60
 ```
@@ -268,6 +269,7 @@ unready-sts-2   0/1     Running   0          2m47s
 ```bash
 kubectl --context control -n recreate delete -f scale_new.yaml --cascade=foreground --wait=true
 kubectl --context control -n recreate apply -f scale_new.yaml
+# Same recreate in one command: kubectl --context control -n recreate replace --force -f scale_new.yaml
 sleep 40
 kubectl --context control -n recreate get sts unready-sts \
   -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
@@ -308,6 +310,8 @@ uid=04593d78-8fcc-4e82-be61-14f8d1931423 spec.replicas=3 replicas=3 ready=
 ```bash
 kubectl --context wds1 -n recreate delete -f scale_new.yaml --cascade=foreground --wait=true
 kubectl --context wds1 -n recreate apply -f scale_new.yaml
+# Same recreate in one command: kubectl --context wds1 -n recreate replace --force -f scale_new.yaml
+# (both methods lead to the same race on the edges, see https://github.com/kubestellar/kubestellar/issues/4062)
 sleep 60
 for E in edge-w1-1 edge-w1-2 edge-w1-3; do
   echo "== $E"
