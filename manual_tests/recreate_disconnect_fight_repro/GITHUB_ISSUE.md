@@ -2,9 +2,9 @@
 
 **Suggested title:**
 
-`[Bug]: A recreate on the WDS caught by a disconnect makes the edge object flip between the old and the new spec (sub-issue of #<parent>)`
+`[Bug]: A recreate on the WDS caught by a disconnect makes the edge object flip between the old and the new spec (sub-issue of #4062)`
 
-Sub-issue of: #<parent> (a recreate on the WDS is delivered to the edges as an in-place update)
+Sub-issue of: #4062 (a recreate on the WDS is delivered to the edges as an in-place update)
 
 ### Describe the bug
 
@@ -12,7 +12,7 @@ Hi KubeStellar Maintainers,
 
 Good Evening!
 
-This is a sub-issue of #<parent>, where a recreate on the WDS (delete, then create) often reaches the edges as an in-place update. Here we show how that race causes problems during an unforeseen disconnect: a disconnect that catches an edge in the middle of the recreate makes the edge object loop between the old and the new spec for as long as the disconnect lasts.
+This is a sub-issue of #4062, where a recreate on the WDS (delete, then create) often reaches the edges as an in-place update. Here we show how that race causes problems during an unforeseen disconnect: a disconnect that catches an edge in the middle of the recreate makes the edge object loop between the old and the new spec for as long as the disconnect lasts.
 
 KubeStellar lists among its advantages the "capability to run applications on the edge, including in disconnected environments" ([README](https://github.com/kubestellar/kubestellar/blob/v0.29.0/README.md)). During a disconnect, we would expect an edge to keep either the state from before the recreate or the state after it, and to catch up once the link is back.
 
@@ -55,7 +55,7 @@ This goes on until the link is back. Then the old delivery's delete only drops i
 
 ### Details
 
-**Two deliveries own the edge object during the disconnect.** As described in #<parent>, a recreate gives the WDS object a new UID, so KubeStellar creates a new ManifestWork for it and deletes the old one. If the new one is applied to the edge first, it takes the existing object over and adds itself as a second owner. If the edge is then disconnected before the old ManifestWork's delete reaches it, the work agent still holds both: it cannot learn from the hub that the old one is gone.
+**Two deliveries own the edge object during the disconnect.** As described in #4062, a recreate gives the WDS object a new UID, so KubeStellar creates a new ManifestWork for it and deletes the old one. If the new one is applied to the edge first, it takes the existing object over and adds itself as a second owner. If the edge is then disconnected before the old ManifestWork's delete reaches it, the work agent still holds both: it cannot learn from the hub that the old one is gone.
 
 **The work agent keeps re-applying both.** At each resync the agent applies every ManifestWork it holds. Both write the same object, one with the old spec and one with the new, so the object goes back and forth. The order varies: usually the old spec is applied first and the new one right after, but when the order comes out the other way, the edge stays on the old spec until the next resync, 5 minutes later.
 

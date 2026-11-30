@@ -2,9 +2,9 @@
 
 **Suggested title:**
 
-`[Bug]: Recreating a broken StatefulSet on the WDS does not fix it on the edges (sub-issue of #<parent>)`
+`[Bug]: Recreating a broken StatefulSet on the WDS does not fix it on the edges (sub-issue of #4062)`
 
-Sub-issue of: #<parent> (a recreate on the WDS is delivered to the edges as an in-place update)
+Sub-issue of: #4062 (a recreate on the WDS is delivered to the edges as an in-place update)
 
 ### Describe the bug
 
@@ -12,7 +12,7 @@ Hi KubeStellar Maintainers,
 
 Good Evening!
 
-This is a sub-issue of #<parent>, where a recreate on the WDS (delete, then create) often reaches the edges as an in-place update. Here we show two examples where a true recreate is needed to fix a failing StatefulSet, but KubeStellar only delivers an in-place update.
+This is a sub-issue of #4062, where a recreate on the WDS (delete, then create) often reaches the edges as an in-place update. Here we show two examples where a true recreate is needed to fix a failing StatefulSet, but KubeStellar only delivers an in-place update.
 
 Kubernetes documents that a StatefulSet whose Pods are broken cannot always be fixed by updating it. Two common cases:
 
