@@ -4,8 +4,6 @@
 
 `[Bug]: A recreate on the WDS caught by a disconnect makes the edge object flip between the old and the new spec (sub-issue of #4062)`
 
-Sub-issue of: #4062 (a recreate on the WDS is delivered to the edges as an in-place update)
-
 ### Describe the bug
 
 Hi KubeStellar Maintainers,

@@ -387,3 +387,69 @@ round 5
         00:34:22  MODIFIED  uid d9198def  value=busybox:1.37  owners: e103a1d5
 done 00:36:37
 mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_disconnect_fight_repro$
+mvn27@node0:/data/UrsaPublic$ export KUBECONFIG=~/.kube/kubeflex-w1
+bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) -K ~/.kube/kubeflex-w1 -V -Y -L
+mv kubestellar-snapshot.tar.gz kubestellar-snapshot-disconnect-fight.tar.gz
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-11-29_23:13:17
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-718y
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex-w1
+Validating contexts(s): 
+✔ control *
+✔ edge-w1-1 
+✔ edge-w1-2 
+✔ edge-w1-3 
+✔ its1 
+✔ kind-kubeflex-w1 
+✔ ursa-oracle-w1 
+✔ ursa-oracle-w1-2 
+✔ ursa-oracle-w1-3 
+✔ wds1 
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex-w1
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex-w1
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-76m2f, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex-w1, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex-w1, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-4q25t namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-9c68r namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-718y/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-718y
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_disconnect_fight_repro$ 
