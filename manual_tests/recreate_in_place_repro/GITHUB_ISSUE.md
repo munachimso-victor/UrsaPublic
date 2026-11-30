@@ -1,7 +1,5 @@
 # GitHub-ready text for kubestellar/kubestellar
 
-**Suggested title:**
-
 `[Bug]: A recreate on the WDS (delete, then create) is delivered to the edges as an in-place update (Race Condition)`
 
 ### Describe the bug
