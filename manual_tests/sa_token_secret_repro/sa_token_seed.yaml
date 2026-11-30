@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sa-token
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: tom
+  namespace: sa-token
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: tom-token
+  namespace: sa-token
+  annotations:
+    kubernetes.io/service-account.name: tom
+type: kubernetes.io/service-account-token

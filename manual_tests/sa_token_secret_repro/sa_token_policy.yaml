@@ -1,0 +1,13 @@
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: sa-token-repro
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-1
+  downsync:
+  - objectNames:
+    - sa-token
+    - tom
+    - tom-token

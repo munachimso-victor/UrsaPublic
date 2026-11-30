@@ -1,0 +1,104 @@
+Manual repro: a service-account-token Secret is deleted on the edges and re-created at every resync
+(KubeStellar ships the WDS's kubernetes.io/service-account.uid annotation and token)
+=================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/sa_token_secret_repro/
+
+Repro shape:
+  A Namespace, a ServiceAccount "tom" and a Secret "tom-token" of type kubernetes.io/service-account-token
+  (annotation kubernetes.io/service-account.name: tom) are created on the WDS. The WDS's token controller adds the
+  annotation kubernetes.io/service-account.uid (the WDS ServiceAccount's UID) and the data keys token, ca.crt,
+  namespace. The three objects are downsynced to edge-1. On edge-1 the ServiceAccount "tom" has another UID; the
+  Secret arrives with the WDS's UID and is deleted by the edge's token controller in the same second; the work agent
+  creates it again at every resync (about every 5 minutes), and it is deleted again.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log), kubestellar-snapshot-sa-secret.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  sa_token_seed.yaml    (Namespace sa-token; ServiceAccount tom; Secret tom-token, type kubernetes.io/service-account-token)
+  sa_token_policy.yaml  (BindingPolicy sa-token-repro: those three objects -> edge-1)
+
+
+Step 1 — Install host prerequisites
+------------------------------------
+  cd /path/to/manual_tests/sa_token_secret_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+  kubectl --context its1 get managedclusters -L name
+
+
+Step 3 — Create the objects on the WDS and look at what its token controller wrote
+----------------------------------------------------------------------------------
+
+  kubectl --context wds1 apply -f sa_token_seed.yaml
+
+  # the WDS's ServiceAccount UID, and the UID + data keys its token controller put into the Secret
+  kubectl --context wds1 -n sa-token get sa tom -o jsonpath='WDS ServiceAccount tom uid: {.metadata.uid}{"\n"}'
+  kubectl --context wds1 -n sa-token get secret tom-token \
+    -o jsonpath='WDS Secret tom-token service-account.uid: {.metadata.annotations.kubernetes\.io/service-account\.uid}{"\n"}'
+  kubectl --context wds1 -n sa-token get secret tom-token \
+    -o go-template='WDS Secret tom-token data keys: {{range $k, $v := .data}}{{$k}} {{end}}{{"\n"}}'
+
+  The Secret's `kubernetes.io/service-account.uid` equals the WDS ServiceAccount's UID; the data keys are `ca.crt namespace token`.
+
+Step 4 — Watch the Secret on the edge, then downsync
+----------------------------------------------------
+
+  In a second terminal, start the watch first and leave it running for about 10 minutes (two work-agent resyncs):
+
+  kubectl --context edge-1 -n sa-token get secrets -w --output-watch-events \
+    --field-selector metadata.name=tom-token \
+    -o custom-columns='EVENT:.type,UID:.object.metadata.uid,SA-UID:.object.metadata.annotations.kubernetes\.io/service-account\.uid'
+
+  Then, in the first terminal:
+
+  kubectl --context wds1 apply -f sa_token_policy.yaml
+
+  # the edge's ServiceAccount of the same name has another UID (wait for the namespace to arrive first)
+  kubectl --context edge-1 wait --for=create ns/sa-token --timeout=120s
+  kubectl --context edge-1 wait --for=create -n sa-token sa/tom --timeout=120s
+  kubectl --context edge-1 -n sa-token get sa tom -o jsonpath='edge-1 ServiceAccount tom uid: {.metadata.uid}{"\n"}'
+
+  In the watch: an `ADDED` immediately followed by `DELETED`, the `SA-UID` column showing the WDS's UID; the pair repeats at every resync (about every 5 minutes).
+
+Step 5 — The Secret's state on the edge, the Work, and the token in the ManifestWork
+------------------------------------------------------------------------------------
+
+  echo "Secret tom-token on edge-1:"; kubectl --context edge-1 -n sa-token get secret tom-token     # NotFound between resyncs
+
+  WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+    -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="Secret")]}{.metadata.name}{"\n"}{end}')
+  kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+    -o jsonpath='{range .status.resourceStatus.manifests[*].conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+
+  # what the ManifestWork carries for the Secret: the WDS's UID annotation and the data keys (values not printed)
+  kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+    -o go-template='{{range .spec.workload.manifests}}ManifestWork Secret service-account.uid: {{index .metadata.annotations "kubernetes.io/service-account.uid"}}{{"\n"}}ManifestWork Secret data keys: {{range $k, $v := .data}}{{$k}} {{end}}{{"\n"}}{{end}}'
+
+  The Work shows `Applied=True` and `Available=False`; the ManifestWork holds the WDS's UID and the keys `ca.crt namespace token`.
+
+
+Step 6 — KubeStellar snapshot
+-----------------------------
+  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex -V -Y -L
+
+
+Step 7 — Clean up
+-----------------
+  kubectl --context wds1 delete -f sa_token_policy.yaml -f sa_token_seed.yaml

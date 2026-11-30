@@ -1,0 +1,421 @@
+mvn27@node0:~$ cd /data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ export KUBECONFIG=~/.kube/kubeflex
+./setup_kubestellar.sh
+
+kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+kubectl --context its1 get managedclusters -L name
+Using Workload Prefix: edge
+Using Host Cluster: kubeflex
+Using Host Port: 9443
+Using Kubeconfig Path: /users/mvn27/.kube/kubeflex
+==================================================
+CLEANUP INITIATED: Wiping clusters and contexts...
+Target Kubeconfig: /users/mvn27/.kube/kubeflex
+==================================================
+Deleting Host Cluster: kubeflex...
+Deleting cluster "kubeflex" ...
+^Z
+[1]+  Stopped                 ./setup_kubestellar.sh
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+The connection to the server its1.localtest.me:9443 was refused - did you specify the right host or port?
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ fg
+./setup_kubestellar.sh
+Deleted nodes: ["kubeflex-control-plane"]
+Deleting Workload Cluster: edge-1...
+Deleting cluster "edge-1" ...
+Deleted nodes: ["edge-1-control-plane"]
+Deleting Workload Cluster: edge-2...
+Deleting cluster "edge-2" ...
+Deleted nodes: ["edge-2-control-plane"]
+Deleting Workload Cluster: edge-3...
+Deleting cluster "edge-3" ...
+Deleted nodes: ["edge-3-control-plane"]
+Cleaning up KubeStellar contexts...
+Cleanup complete.
+--------------------------------------------------
+==================================================
+Starting KubeStellar Setup Scenario
+Host Cluster: kubeflex
+Member Clusters: edge-1 edge-2 edge-3
+Using Kubeconfig: /users/mvn27/.kube/kubeflex
+==================================================
+Creating Kind cluster kubeflex with SSL passthrough...
+Creating "kubeflex" kind cluster with SSL passthrougn and 9443 port mapping...
+Creating cluster "kubeflex" ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-kubeflex"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-kubeflex
+
+Thanks for using kind! 😊
+Installing an nginx ingress...
+namespace/ingress-nginx created
+serviceaccount/ingress-nginx created
+serviceaccount/ingress-nginx-admission created
+role.rbac.authorization.k8s.io/ingress-nginx created
+role.rbac.authorization.k8s.io/ingress-nginx-admission created
+clusterrole.rbac.authorization.k8s.io/ingress-nginx created
+clusterrole.rbac.authorization.k8s.io/ingress-nginx-admission created
+rolebinding.rbac.authorization.k8s.io/ingress-nginx created
+rolebinding.rbac.authorization.k8s.io/ingress-nginx-admission created
+clusterrolebinding.rbac.authorization.k8s.io/ingress-nginx created
+clusterrolebinding.rbac.authorization.k8s.io/ingress-nginx-admission created
+configmap/ingress-nginx-controller created
+service/ingress-nginx-controller created
+service/ingress-nginx-controller-admission created
+deployment.apps/ingress-nginx-controller created
+job.batch/ingress-nginx-admission-create created
+job.batch/ingress-nginx-admission-patch created
+ingressclass.networking.k8s.io/nginx created
+validatingwebhookconfiguration.admissionregistration.k8s.io/ingress-nginx-admission created
+Patching nginx ingress to enable SSL passthrough...
+deployment.apps/ingress-nginx-controller patched
+Waiting for nginx ingress with SSL passthrough to be ready...
+Waiting for nginx ingress controller deployment to be rolled out...
+Waiting for deployment spec update to be observed...
+Waiting for deployment spec update to be observed...
+Waiting for deployment "ingress-nginx-controller" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "ingress-nginx-controller" rollout to finish: 0 of 1 updated replicas are available...
+deployment "ingress-nginx-controller" successfully rolled out
+Waiting for nginx ingress controller pod to be ready...
+pod/ingress-nginx-controller-5c6b5b788f-sxrmm condition met
+Setting context to "kind-kubeflex"...
+Switched to context "kind-kubeflex".
+--------------------------------------------------
+Installing KubeStellar Core Helm Chart (v0.29.0)...
+Release "ks-core" does not exist. Installing it now.
+Pulled: ghcr.io/kubestellar/kubestellar/core-chart:0.29.0
+Digest: sha256:3b9550f95e99a4ed2361c53b045f7198d12c4035ec58bf7d5c83c74f7d7e3c10
+NAME: ks-core
+LAST DEPLOYED: Mon Nov 30 16:16:37 2026
+NAMESPACE: default
+STATUS: deployed
+REVISION: 1
+TEST SUITE: None
+NOTES:
+For your convenience you will probably want to add contexts to your
+kubeconfig named after the non-host-type control planes (WDSes and
+ITSes) that you just created (a host-type control plane is just an
+alias for the KubeFlex hosting cluster). You can do that with the
+following `kflex` commands; each creates a context and makes it the
+current one. See
+https://github.com/kubestellar/kubestellar/blob/0.29.0/docs/content/direct/core-chart.md#kubeconfig-files-and-contexts-for-control-planes
+for a way to do this without using `kflex`.
+Start by setting your current kubeconfig context to the one you used
+when installing this chart.
+
+kubectl config use-context $the_one_where_you_installed_this_chart
+kflex ctx --set-current-for-hosting # make sure the KubeFlex CLI's hidden state is right for what the Helm chart just did
+
+kflex ctx --overwrite-existing-context its1
+kflex ctx --overwrite-existing-context wds1
+
+Finally, you can use `kflex ctx` to switch back to the kubeconfig
+context for your KubeFlex hosting cluster.
+--------------------------------------------------
+Configuring KubeFlex contexts...
+Switched to context "kind-kubeflex".
+WARNING: current kflex version introduces BREAKING CHANGES related to kflex and your kubeconfig file which may interrupt kflex to function properly.
+See https://github.com/kubestellar/kubeflex/blob/main/docs/users.md
+✔ Current context accesses the hosting cluster, using it
+WARNING: current kflex version introduces BREAKING CHANGES related to kflex and your kubeconfig file which may interrupt kflex to function properly.
+See https://github.com/kubestellar/kubeflex/blob/main/docs/users.md
+✔ Overwriting existing context for control plane
+kubeconfig context its1 not found (context its1 not found), trying to load from server...
+✔ Switching to context its1...
+WARNING: current kflex version introduces BREAKING CHANGES related to kflex and your kubeconfig file which may interrupt kflex to function properly.
+See https://github.com/kubestellar/kubeflex/blob/main/docs/users.md
+✔ Overwriting existing context for control plane
+kubeconfig context wds1 not found (context wds1 not found), trying to load from server...
+✔ Switching to context wds1...
+--------------------------------------------------
+Waiting for ITS (its1) to be fully initialized...
+Waiting for its-hub-init hook...
+controlplane.tenancy.kflex.kubestellar.org/its1 condition met
+Waiting for its-hub-init job completion...
+job.batch/its-hub-init condition met
+Waiting for install-status-addon hook...
+controlplane.tenancy.kflex.kubestellar.org/its1 condition met
+Waiting for install-status-addon job completion...
+job.batch/install-status-addon condition met
+ITS initialization complete.
+--------------------------------------------------
+Creating and Registering Workload Clusters...
+Processing edge-1...
+Creating cluster "edge-1" ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-edge-1"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-edge-1 --kubeconfig /users/mvn27/.kube/kubeflex
+
+Have a nice day! 👋
+Context "kind-edge-1" renamed to "edge-1".
+Registering edge-1 with ITS1...
+Executing command: clusteradm join --hub-token <redacted> --hub-apiserver https://its1.localtest.me:9443 --cluster-name edge-1 --context edge-1 --singleton --force-internal-endpoint-lookup --kubeconfig /users/mvn27/.kube/kubeflex
+Preflight check: HubKubeconfig check Passed with 0 warnings and 0 errors
+Preflight check: DeployMode Check Passed with 0 warnings and 0 errors
+Preflight check: ClusterName Check Passed with 0 warnings and 0 errors
+Please log onto the hub cluster and run the following command:
+
+    clusteradm accept --clusters edge-1
+
+This is not needed when the ManagedClusterAutoApproval feature is enabled
+Processing edge-2...
+Creating cluster "edge-2" ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-edge-2"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-edge-2 --kubeconfig /users/mvn27/.kube/kubeflex
+
+Have a nice day! 👋
+Context "kind-edge-2" renamed to "edge-2".
+Registering edge-2 with ITS1...
+Executing command: clusteradm join --hub-token <redacted> --hub-apiserver https://its1.localtest.me:9443 --cluster-name edge-2 --context edge-2 --singleton --force-internal-endpoint-lookup --kubeconfig /users/mvn27/.kube/kubeflex
+Preflight check: HubKubeconfig check Passed with 0 warnings and 0 errors
+Preflight check: DeployMode Check Passed with 0 warnings and 0 errors
+Preflight check: ClusterName Check Passed with 0 warnings and 0 errors
+Please log onto the hub cluster and run the following command:
+
+    clusteradm accept --clusters edge-2
+
+This is not needed when the ManagedClusterAutoApproval feature is enabled
+Processing edge-3...
+Creating cluster "edge-3" ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-edge-3"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-edge-3 --kubeconfig /users/mvn27/.kube/kubeflex
+
+Not sure what to do next? 😅  Check out https://kind.sigs.k8s.io/docs/user/quick-start/
+Context "kind-edge-3" renamed to "edge-3".
+Registering edge-3 with ITS1...
+Executing command: clusteradm join --hub-token <redacted> --hub-apiserver https://its1.localtest.me:9443 --cluster-name edge-3 --context edge-3 --singleton --force-internal-endpoint-lookup --kubeconfig /users/mvn27/.kube/kubeflex
+Preflight check: HubKubeconfig check Passed with 0 warnings and 0 errors
+Preflight check: DeployMode Check Passed with 0 warnings and 0 errors
+Preflight check: ClusterName Check Passed with 0 warnings and 0 errors
+Please log onto the hub cluster and run the following command:
+
+    clusteradm accept --clusters edge-3
+
+This is not needed when the ManagedClusterAutoApproval feature is enabled
+--------------------------------------------------
+Waiting for CSRs to appear in ITS1...
+Found 1 pending CSRs (Need 3)...
+Waiting 5 seconds...
+Found 2 pending CSRs (Need 3)...
+Waiting 5 seconds...
+Found 2 pending CSRs (Need 3)...
+Waiting 5 seconds...
+Found 2 pending CSRs (Need 3)...
+Waiting 5 seconds...
+Found 3 pending CSRs (Need 3)...
+All required CSRs found.
+--------------------------------------------------
+Approving CSRs...
+Starting approve csrs for the cluster edge-1
+CSR edge-1-gbgt5 approved
+set hubAcceptsClient to true for managed cluster edge-1
+
+ Your managed cluster edge-1 has joined the Hub successfully. Visit https://open-cluster-management.io/scenarios or https://github.com/open-cluster-management-io/OCM/tree/main/solutions for next steps.
+Starting approve csrs for the cluster edge-2
+CSR edge-2-ckxvk approved
+set hubAcceptsClient to true for managed cluster edge-2
+
+ Your managed cluster edge-2 has joined the Hub successfully. Visit https://open-cluster-management.io/scenarios or https://github.com/open-cluster-management-io/OCM/tree/main/solutions for next steps.
+Starting approve csrs for the cluster edge-3
+CSR edge-3-nln5m approved
+set hubAcceptsClient to true for managed cluster edge-3
+
+ Your managed cluster edge-3 has joined the Hub successfully. Visit https://open-cluster-management.io/scenarios or https://github.com/open-cluster-management-io/OCM/tree/main/solutions for next steps.
+--------------------------------------------------
+Verifying and Labeling Clusters...
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE
+edge-1   true           https://edge-1-control-plane:6443                        36s
+edge-2   true           https://edge-2-control-plane:6443                        19s
+edge-3   true           https://edge-3-control-plane:6443                        1s
+Labeling edge-1...
+managedcluster.cluster.open-cluster-management.io/edge-1 labeled
+Labeling edge-2...
+managedcluster.cluster.open-cluster-management.io/edge-2 labeled
+Labeling edge-3...
+managedcluster.cluster.open-cluster-management.io/edge-3 labeled
+==================================================
+Setup Complete!
+Configuration saved to: /users/mvn27/.kube/kubeflex
+Contexts available: kind-kubeflex, its1, wds1, wds2, edge-1 edge-2 edge-3
+==================================================
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ kubectl --context wds1 apply -f sa_token_seed.yaml
+
+# the WDS's ServiceAccount UID, and the UID + data keys its token controller put into the Secret
+kubectl --context wds1 -n sa-token get sa tom -o jsonpath='{.metadata.uid}{"\n"}'
+kubectl --context wds1 -n sa-token get secret tom-token \
+  -o jsonpath='{.metadata.annotations.kubernetes\.io/service-account\.uid}{"\n"}'
+kubectl --context wds1 -n sa-token get secret tom-token \
+  -o go-template='{{range $k, $v := .data}}{{$k}} {{end}}{{"\n"}}'
+namespace/sa-token created
+serviceaccount/tom created
+secret/tom-token created
+23e14fb2-60c1-4927-92e8-0b57127868be
+23e14fb2-60c1-4927-92e8-0b57127868be
+ca.crt namespace token
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ kubectl --context wds1 apply -f sa_token_policy.yaml
+
+# the edge's ServiceAccount of the same name has another UID
+kubectl --context edge-1 -n sa-token get sa tom -o jsonpath='{.metadata.uid}{"\n"}'
+bindingpolicy.control.kubestellar.io/sa-token-repro created
+Error from server (NotFound): namespaces "sa-token" not found
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ kubectl --context edge-1 -n sa-token get sa tom -o jsonpath='{.metadata.uid}{"\n"}'
+b1602bb2-70e7-449b-952a-76a6737e71de
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ echo "Secret tom-token on edge-1:"; kubectl --context edge-1 -n sa-token get secret tom-token     # NotFound between resyncs
+WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+  -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="Secret")]}{.metadata.name}{"\n"}{end}')
+kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+  -o jsonpath='{range .status.resourceStatus.manifests[*].conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+
+# what the ManifestWork carries for the Secret: the WDS's UID annotation and the data keys (values not printed)
+kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+  -o go-template='{{range .spec.workload.manifests}}ManifestWork Secret service-account.uid: {{index .metadata.annotations "kubernetes.io/service-account.uid"}}{{"\n"}}ManifestWork Secret data keys: {{range $k, $v := .data}}{{$k}} {{end}}{{"\n"}}{{end}}'
+Secret tom-token on edge-1:
+Error from server (NotFound): secrets "tom-token" not found
+Work status for edge-1: Applied=True Apply manifest complete
+Work status for edge-1: Available=False Resource is not available
+Work status for edge-1: StatusFeedbackSynced=True
+ManifestWork Secret service-account.uid: 23e14fb2-60c1-4927-92e8-0b57127868be
+ManifestWork Secret data keys: ca.crt namespace token
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ kubectl --context wds1 delete -f sa_token_policy.yaml -f sa_token_seed.yaml
+bindingpolicy.control.kubestellar.io "sa-token-repro" deleted
+namespace "sa-token" deleted
+serviceaccount "tom" deleted from sa-token namespace
+secret "tom-token" deleted from sa-token namespace
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ cd /data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro
+export KUBECONFIG=~/.kube/kubeflex
+bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+  -K ~/.kube/kubeflex -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-11-30_16:32:07
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-k7Yd
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex
+Validating contexts(s):
+✔ edge-1
+✔ edge-2
+✔ edge-3 *
+✔ its1
+✔ kind-kubeflex
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-m2dnw, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-nwm7f namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-jzfmg namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-k7Yd/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-k7Yd
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ export KUBECONFIG=~/.kube/kubeflex
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$ kubectl --context edge-1 -n sa-token get secrets -w --output-watch-events \
+  --field-selector metadata.name=tom-token \
+  -o custom-columns='EVENT:.type,UID:.object.metadata.uid,SA-UID:.object.metadata.annotations.kubernetes\.io/service-account\.uid'
+EVENT   UID                                    SA-UID
+ADDED   f4414c29-d50c-4ff6-a08e-6220eb289944   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   f4414c29-d50c-4ff6-a08e-6220eb289944   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     130cdbc3-ca91-4400-a014-a5e6ecd3c6a7   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   130cdbc3-ca91-4400-a014-a5e6ecd3c6a7   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     f07c3a00-0445-4776-8c91-42f6e9897768   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   f07c3a00-0445-4776-8c91-42f6e9897768   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     59be88cd-92fe-4e42-a927-ae96c949f00e   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   59be88cd-92fe-4e42-a927-ae96c949f00e   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     e58645c3-798c-4b3b-9d5b-bd79585c077d   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   e58645c3-798c-4b3b-9d5b-bd79585c077d   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     11c016c3-7691-43ef-9598-b3ade6869d40   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   11c016c3-7691-43ef-9598-b3ade6869d40   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     ba2c150a-10aa-4ad2-953a-2d5070260749   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   ba2c150a-10aa-4ad2-953a-2d5070260749   23e14fb2-60c1-4927-92e8-0b57127868be
+ADDED     3289391d-955b-402b-9da7-0ed0cd629414   23e14fb2-60c1-4927-92e8-0b57127868be
+DELETED   3289391d-955b-402b-9da7-0ed0cd629414   23e14fb2-60c1-4927-92e8-0b57127868be
+^Z
+[1]+  Stopped                 kubectl --context edge-1 -n sa-token get secrets -w --output-watch-events --field-selector metadata.name=tom-token -o custom-columns='EVENT:.type,UID:.object.metadata.uid,SA-UID:.object.metadata.annotations.kubernetes\.io/service-account\.uid'
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/sa_token_secret_repro$
