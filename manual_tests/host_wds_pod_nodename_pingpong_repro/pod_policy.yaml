@@ -6,8 +6,6 @@ spec:
   clusterSelectors:
   - matchLabels:
       name: edge-1
-  - matchLabels:
-      name: edge-2
   downsync:
   - objectNames:
     - ursa-host-wds-pod

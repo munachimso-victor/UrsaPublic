@@ -2,7 +2,7 @@
 set -e # Exit immediately if a command exits with a non-zero status
 
 # --- Default Variables ---
-CLUSTER_NAME="edge" # Workload cluster prefix (<name>-1, -2, -3)
+CLUSTER_NAME="edge" # Workload cluster: <name>-1 only for this repro
 HOST_CLUSTER_NAME="kubeflex"
 HOST_PORT="9443"
 KUBESTELLAR_VERSION="0.29.0"
@@ -22,7 +22,7 @@ display_usage() {
     echo "cluster) and aliases the wds1 kubeconfig context to that host."
     echo
     echo "Options:"
-    echo "  --name <name>         Workload cluster prefix (members will be <name>-1/2/3) (default: edge)"
+    echo "  --name <name>         Workload cluster name will be <name>-1 (default: edge → edge-1)"
     echo "  --host-name <name>    Hosting Kind cluster name (default: kubeflex)"
     echo "  --port <port>         KubeFlex SSL passthrough port (default: 9443)"
     echo "  --kubeconfig <path>   Path to the kubeconfig file to use (default: ~/.kube/kubeflex)"
@@ -86,10 +86,8 @@ echo "Using Host Cluster: $HOST_CLUSTER_NAME"
 echo "Using Host Port: $HOST_PORT"
 echo "Using Kubeconfig Path: $CUSTOM_KUBECONFIG"
 # --- Dynamic Variable Configuration ---
-# We define this AFTER parsing args so it uses the updated CLUSTER_NAME.
-# Note: We use hyphens (-) because K8s resource names cannot contain underscores (_).
-# WORKLOAD_CLUSTERS=("${CLUSTER_NAME}-1" "${CLUSTER_NAME}-2")
-WORKLOAD_CLUSTERS=("${CLUSTER_NAME}-1" "${CLUSTER_NAME}-2" "${CLUSTER_NAME}-3")
+# This repro uses a single WEC: edge-1
+WORKLOAD_CLUSTERS=("${CLUSTER_NAME}-1")
 
 # Ensure the directory for the kubeconfig exists
 mkdir -p "$(dirname "$CUSTOM_KUBECONFIG")"
@@ -162,22 +160,23 @@ kubectl --kubeconfig "${CUSTOM_KUBECONFIG}" config set-context wds1 \
 # 6. Wait for ITS Initialization
 echo "--------------------------------------------------"
 echo "Waiting for ITS (its1) to be fully initialized..."
+sleep 200s
 
 echo "Waiting for its-hub-init hook..."
 kubectl --kubeconfig "${CUSTOM_KUBECONFIG}" --context "kind-${HOST_CLUSTER_NAME}" wait controlplane.tenancy.kflex.kubestellar.org/its1 \
-    --for 'jsonpath={.status.postCreateHooks.its-hub-init}=true' --timeout 90s
+    --for 'jsonpath={.status.postCreateHooks.its-hub-init}=true' --timeout 200s
 
 echo "Waiting for its-hub-init job completion..."
 kubectl --kubeconfig "${CUSTOM_KUBECONFIG}" --context "kind-${HOST_CLUSTER_NAME}" wait -n its1-system job.batch/its-hub-init \
-    --for condition=Complete --timeout 150s
+    --for condition=Complete --timeout 200s
 
 echo "Waiting for install-status-addon hook..."
 kubectl --kubeconfig "${CUSTOM_KUBECONFIG}" --context "kind-${HOST_CLUSTER_NAME}" wait controlplane.tenancy.kflex.kubestellar.org/its1 \
-    --for 'jsonpath={.status.postCreateHooks.install-status-addon}=true' --timeout 90s
+    --for 'jsonpath={.status.postCreateHooks.install-status-addon}=true' --timeout 200s
 
 echo "Waiting for install-status-addon job completion..."
 kubectl --kubeconfig "${CUSTOM_KUBECONFIG}" --context "kind-${HOST_CLUSTER_NAME}" wait -n its1-system job.batch/install-status-addon \
-    --for condition=Complete --timeout 150s
+    --for condition=Complete --timeout 200s
 
 echo "ITS initialization complete."
 
@@ -258,12 +257,6 @@ for cluster in "${WORKLOAD_CLUSTERS[@]}"; do
     case "$cluster" in
         "${CLUSTER_NAME}-1")
             LABELS="region=us env=dev gpu=true"
-            ;;
-        "${CLUSTER_NAME}-2")
-            LABELS="region=us env=prod gpu=false"
-            ;;
-        "${CLUSTER_NAME}-3")
-            LABELS="region=eu env=prod gpu=true"
             ;;
         *)
             echo "Warning: No specific config found for $cluster. Applying base labels only."

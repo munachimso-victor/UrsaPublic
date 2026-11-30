@@ -6,8 +6,9 @@ metadata:
     app.kubernetes.io/managed-by: ursa-testing
 ---
 # Intentionally NO spec.nodeName.
-# On host-type WDS, the hub scheduler binds this Pod to the hosting Kind node
-# (e.g. kubeflex-control-plane). That stamped nodeName is what gets downsynced.
+# On host-type WDS the hub scheduler binds this Pod to the hosting Kind node
+# (e.g. kubeflex-control-plane). Wrap/downsync can ship that hub-local nodeName
+# to spokes — the isolation bug this bundle demonstrates.
 apiVersion: v1
 kind: Pod
 metadata:

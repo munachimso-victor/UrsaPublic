@@ -1,0 +1,320 @@
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ export KUBECONFIG=~/.kube/kubeflex
+./setup_kubestellar_wds1host.sh
+Using Workload Prefix: edge
+Using Host Cluster: kubeflex
+Using Host Port: 9443
+Using Kubeconfig Path: /users/mvn27/.kube/kubeflex
+==================================================
+CLEANUP INITIATED: Wiping clusters and contexts...
+Target Kubeconfig: /users/mvn27/.kube/kubeflex
+==================================================
+Deleting Host Cluster: kubeflex...
+Deleting cluster "kubeflex" ...
+Deleted nodes: ["kubeflex-control-plane"]
+Deleting Workload Cluster: edge-1...
+Deleting cluster "edge-1" ...
+Cleaning up KubeStellar contexts...
+Cleanup complete.
+--------------------------------------------------
+==================================================
+Starting KubeStellar Setup Scenario (WDS type=host)
+Host Cluster: kubeflex  (= WDS wds1)
+Member Clusters: edge-1
+Using Kubeconfig: /users/mvn27/.kube/kubeflex
+==================================================
+Creating Kind cluster kubeflex with SSL passthrough...
+Creating "kubeflex" kind cluster with SSL passthrougn and 9443 port mapping...
+Creating cluster "kubeflex" ...
+ ✓ Ensuring node image (kindest/node:v1.36.1) 🖼
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-kubeflex"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-kubeflex
+
+Thanks for using kind! 😊
+Installing an nginx ingress...
+namespace/ingress-nginx created
+serviceaccount/ingress-nginx created
+serviceaccount/ingress-nginx-admission created
+role.rbac.authorization.k8s.io/ingress-nginx created
+role.rbac.authorization.k8s.io/ingress-nginx-admission created
+clusterrole.rbac.authorization.k8s.io/ingress-nginx created
+clusterrole.rbac.authorization.k8s.io/ingress-nginx-admission created
+rolebinding.rbac.authorization.k8s.io/ingress-nginx created
+rolebinding.rbac.authorization.k8s.io/ingress-nginx-admission created
+clusterrolebinding.rbac.authorization.k8s.io/ingress-nginx created
+clusterrolebinding.rbac.authorization.k8s.io/ingress-nginx-admission created
+configmap/ingress-nginx-controller created
+service/ingress-nginx-controller created
+service/ingress-nginx-controller-admission created
+deployment.apps/ingress-nginx-controller created
+job.batch/ingress-nginx-admission-create created
+job.batch/ingress-nginx-admission-patch created
+ingressclass.networking.k8s.io/nginx created
+validatingwebhookconfiguration.admissionregistration.k8s.io/ingress-nginx-admission created
+Patching nginx ingress to enable SSL passthrough...
+deployment.apps/ingress-nginx-controller patched
+Waiting for nginx ingress with SSL passthrough to be ready...
+Waiting for nginx ingress controller deployment to be rolled out...
+Waiting for deployment spec update to be observed...
+Waiting for deployment "ingress-nginx-controller" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "ingress-nginx-controller" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "ingress-nginx-controller" rollout to finish: 0 of 1 updated replicas are available...
+deployment "ingress-nginx-controller" successfully rolled out
+Waiting for nginx ingress controller pod to be ready...
+pod/ingress-nginx-controller-6856c8b665-kxw9c condition met
+Setting context to "kind-kubeflex"...
+Switched to context "kind-kubeflex".
+--------------------------------------------------
+Installing KubeStellar Core Helm Chart (v0.29.0, WDS type=host)...
+Release "ks-core" does not exist. Installing it now.
+Pulled: ghcr.io/kubestellar/kubestellar/core-chart:0.29.0
+Digest: sha256:3b9550f95e99a4ed2361c53b045f7198d12c4035ec58bf7d5c83c74f7d7e3c10
+NAME: ks-core
+LAST DEPLOYED: Wed Aug 19 16:15:28 2026
+NAMESPACE: default
+STATUS: deployed
+REVISION: 1
+TEST SUITE: None
+NOTES:
+For your convenience you will probably want to add contexts to your
+kubeconfig named after the non-host-type control planes (WDSes and
+ITSes) that you just created (a host-type control plane is just an
+alias for the KubeFlex hosting cluster). You can do that with the
+following `kflex` commands; each creates a context and makes it the
+current one. See
+https://github.com/kubestellar/kubestellar/blob/0.29.0/docs/content/direct/core-chart.md#kubeconfig-files-and-contexts-for-control-planes
+for a way to do this without using `kflex`.
+Start by setting your current kubeconfig context to the one you used
+when installing this chart.
+
+kubectl config use-context $the_one_where_you_installed_this_chart
+kflex ctx --set-current-for-hosting # make sure the KubeFlex CLI's hidden state is right for what the Helm chart just did
+
+kflex ctx --overwrite-existing-context its1
+
+Finally, you can use `kflex ctx` to switch back to the kubeconfig
+context for your KubeFlex hosting cluster.
+--------------------------------------------------
+Configuring KubeFlex contexts...
+Switched to context "kind-kubeflex".
+WARNING: current kflex version introduces BREAKING CHANGES related to kflex and your kubeconfig file which may interrupt kflex to function properly.
+See https://github.com/kubestellar/kubeflex/blob/main/docs/users.md
+✔ Checking for saved hosting cluster context...
+✔ Switching to hosting cluster context...
+WARNING: current kflex version introduces BREAKING CHANGES related to kflex and your kubeconfig file which may interrupt kflex to function properly.
+See https://github.com/kubestellar/kubeflex/blob/main/docs/users.md
+✔ Overwriting existing context for control plane
+kubeconfig context its1 not found (context its1 not found), trying to load from server...
+✔ Switching to context its1...
+Aliasing wds1 context to host cluster (kind-kubeflex)...
+Context "wds1" created.
+--------------------------------------------------
+Waiting for ITS (its1) to be fully initialized...
+Waiting for its-hub-init hook...
+controlplane.tenancy.kflex.kubestellar.org/its1 condition met
+Waiting for its-hub-init job completion...
+job.batch/its-hub-init condition met
+Waiting for install-status-addon hook...
+controlplane.tenancy.kflex.kubestellar.org/its1 condition met
+Waiting for install-status-addon job completion...
+job.batch/install-status-addon condition met
+ITS initialization complete.
+--------------------------------------------------
+Creating and Registering Workload Clusters...
+Processing edge-1...
+Creating cluster "edge-1" ...
+ ✓ Ensuring node image (kindest/node:v1.36.1) 🖼
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-edge-1"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-edge-1 --kubeconfig /users/mvn27/.kube/kubeflex
+
+Thanks for using kind! 😊
+Context "kind-edge-1" renamed to "edge-1".
+Registering edge-1 with ITS1...
+Executing command: clusteradm join --hub-token <redacted> --hub-apiserver https://its1.localtest.me:9443 --cluster-name edge-1 --context edge-1 --singleton --force-internal-endpoint-lookup --kubeconfig /users/mvn27/.kube/kubeflex
+Preflight check: HubKubeconfig check Passed with 0 warnings and 0 errors
+Preflight check: DeployMode Check Passed with 0 warnings and 0 errors
+Preflight check: ClusterName Check Passed with 0 warnings and 0 errors
+Please log onto the hub cluster and run the following command:
+
+    clusteradm accept --clusters edge-1
+
+This is not needed when the ManagedClusterAutoApproval feature is enabled
+--------------------------------------------------
+Waiting for CSRs to appear in ITS1...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+No resources found
+Found 0 pending CSRs (Need 1)...
+Waiting 5 seconds...
+Found 1 pending CSRs (Need 1)...
+All required CSRs found.
+--------------------------------------------------
+Approving CSRs...
+Starting approve csrs for the cluster edge-1
+CSR edge-1-6qs94 approved
+set hubAcceptsClient to true for managed cluster edge-1
+
+ Your managed cluster edge-1 has joined the Hub successfully. Visit https://open-cluster-management.io/scenarios or https://github.com/open-cluster-management-io/OCM/tree/main/solutions for next steps.
+--------------------------------------------------
+Verifying and Labeling Clusters...
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE
+edge-1   true           https://edge-1-control-plane:6443                        3s
+Labeling edge-1...
+managedcluster.cluster.open-cluster-management.io/edge-1 labeled
+==================================================
+Setup Complete! (host-type WDS)
+Configuration saved to: /users/mvn27/.kube/kubeflex
+Contexts available: kind-kubeflex, its1, wds1(=host), edge-1
+NOTE: wds1 is an alias of kind-kubeflex — Pods on wds1
+      schedule onto the hub Kind node (e.g. kubeflex-control-plane).
+==================================================
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ kubectl config get-contexts
+kubectl --context wds1 get nodes -o wide
+kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+CURRENT   NAME            CLUSTER         AUTHINFO        NAMESPACE
+*         edge-1          kind-edge-1     kind-edge-1
+          its1            its1-cluster    its1-admin
+          kind-kubeflex   kind-kubeflex   kind-kubeflex
+          wds1            kind-kubeflex   kind-kubeflex
+NAME                     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION               CONTAINER-RUNTIME
+kubeflex-control-plane   Ready    control-plane   10m   v1.36.1   172.18.0.2    <none>        Debian GNU/Linux 13 (trixie)   5.15.0-177-generic (amd64)   containerd://2.3.1
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ kubectl --context wds1 apply -f pod_seed.yaml
+kubectl --context wds1 apply -f pod_policy.yaml
+sleep 15
+
+HUB_NODE=$(kubectl --context wds1 get nodes -o jsonpath='{.items[0].metadata.name}')
+echo "hub node=${HUB_NODE}"
+
+kubectl --context wds1 -n ursa-namespace-template get pod ursa-host-wds-pod \
+  -o jsonpath='wds phase={.status.phase} nodeName={.spec.nodeName}{"\n"}'
+namespace/ursa-namespace-template created
+pod/ursa-host-wds-pod created
+configmap/ursa-configmap-template created
+bindingpolicy.control.kubestellar.io/ursa-bp-host-wds-pod-nodename-repro created
+hub node=kubeflex-control-plane
+wds phase=Running nodeName=kubeflex-control-plane
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ kubectl --context its1 -n edge-1 get manifestworks
+kubectl --context its1 -n edge-1 get manifestworks -o yaml | grep -B5 -A30 'kind: Pod'
+NAME                                                                             AGE
+addon-addon-status-deploy-0                                                      2m36s
+a61493f2-1a0b-4c5b-ba7f-aa406858c19b-wds1-f4bc603b-9078-46bb-8e4d-d6969a6ab2ba   101s
+a61493f2-1a0b-4c5b-ba7f-aa406858c19b-wds1-66a1ab45-0be8-40bc-9115-7fcdf4dc5a83   101s
+a61493f2-1a0b-4c5b-ba7f-aa406858c19b-wds1-d80322f8-2058-4398-a5b3-1e1dafd59172   101s
+    uid: 56209647-e23a-4a47-bb6b-89954bac3351
+  spec:
+    workload:
+      manifests:
+      - apiVersion: v1
+        kind: Pod
+        metadata:
+          creationTimestamp: "2026-08-19T22:24:15Z"
+          labels:
+            app.kubernetes.io/managed-by: ursa-testing
+            ursa-workload: host-wds-nodename
+          name: ursa-host-wds-pod
+          namespace: ursa-namespace-template
+        spec:
+          containers:
+          - image: registry.k8s.io/pause:3.9
+            imagePullPolicy: IfNotPresent
+            name: pause
+            resources: {}
+            terminationMessagePath: /dev/termination-log
+            terminationMessagePolicy: File
+            volumeMounts:
+            - mountPath: /var/run/secrets/kubernetes.io/serviceaccount
+              name: kube-api-access-vwl26
+              readOnly: true
+          dnsPolicy: ClusterFirst
+          enableServiceLinks: true
+          nodeName: kubeflex-control-plane
+          preemptionPolicy: PreemptLowerPriority
+          priority: 0
+          restartPolicy: Always
+          schedulerName: default-scheduler
+          securityContext: {}
+          serviceAccount: default
+          serviceAccountName: default
+          terminationGracePeriodSeconds: 30
+--
+          reason: NoStatusFeedbackSynced
+          status: "True"
+          type: StatusFeedbackSynced
+        resourceMeta:
+          group: ""
+          kind: Pod
+          name: ursa-host-wds-pod
+          namespace: ursa-namespace-template
+          ordinal: 0
+          resource: pods
+          version: v1
+        statusFeedback: {}
+kind: List
+metadata:
+  resourceVersion: ""
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ ^C
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ kubectl --context edge-1 -n ursa-namespace-template get pods \
+  -l ursa-workload=host-wds-nodename -o wide -w
+NAME                READY   STATUS    RESTARTS   AGE   IP       NODE                     NOMINATED NODE   READINESS GATES
+ursa-host-wds-pod   0/1     Pending   0          0s    <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          43s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          43s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          43s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Pending   0          0s    <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          23s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          23s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          23s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Pending   0          0s    <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          64s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          64s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Failed    0          64s   <none>   kubeflex-control-plane   <none>           <none>
+ursa-host-wds-pod   0/1     Pending   0          0s    <none>   kubeflex-control-plane   <none>           <none>
+^Z
+[2]+  Stopped                 kubectl --context edge-1 -n ursa-namespace-template get pods -l ursa-workload=host-wds-nodename -o wide -w
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$ kubectl --context wds1 get nodes -o wide
+kubectl --context edge-1 get nodes -o wide
+NAME                     STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION               CONTAINER-RUNTIME
+kubeflex-control-plane   Ready    control-plane   22m   v1.36.1   172.18.0.2    <none>        Debian GNU/Linux 13 (trixie)   5.15.0-177-generic (amd64)   containerd://2.3.1
+NAME                   STATUS   ROLES           AGE   VERSION   INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                       KERNEL-VERSION               CONTAINER-RUNTIME
+edge-1-control-plane   Ready    control-plane   14m   v1.36.1   172.18.0.3    <none>        Debian GNU/Linux 13 (trixie)   5.15.0-177-generic (amd64)   containerd://2.3.1
+mvn27@node0:~/Ursa/manual_tests/host_wds_pod_nodename_pingpong_repro$
