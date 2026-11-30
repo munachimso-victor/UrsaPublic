@@ -1,0 +1,7 @@
+# OLD: a ConfigMap, VALUE=one
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: recreate-cm
+data:
+  VALUE: "one"

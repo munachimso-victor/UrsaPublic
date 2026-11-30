@@ -1,0 +1,105 @@
+Manual repro: a Job with manualSelector: true is never created on the edges (its selector is stripped)
+=======================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/job_manualselector_repro/
+
+Related: #3960 (the same Job filter strips spec.selector; there the Job is created but every re-apply is refused).
+Here the Job is never created at all.
+
+Repro shape:
+  Phase A — control, plain Kubernetes: a Job with manualSelector: true (and the selector it then requires) and a
+    default Job are both created and run.
+  Phase B — the same two Jobs downsynced through KubeStellar to edge-1 and edge-2: the default Job is created and
+    runs (its delivery shows Applied=False, which is #3960); the manualSelector Job never appears on any edge. The
+    ManifestWork carries it with manualSelector: true but no selector, and the edge refuses it with
+    "spec.selector: Required value".
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  job_seed.yaml    (namespace job-msel; Job job-manual-selector with manualSelector: true; Job job-default)
+  job_policy.yaml  (BindingPolicy: the namespace and both Jobs -> edge-1, edge-2)
+
+
+Step 1 — Install host prerequisites
+------------------------------------
+  cd /path/to/manual_tests/job_manualselector_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup and a plain cluster
+------------------------------------------------------
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+  # the plain cluster for the control (Step 3), not managed by KubeStellar
+  kind create cluster --name control --kubeconfig ~/.kube/kubeflex
+  kubectl config rename-context kind-control control
+
+  # check: the edges are registered and available
+  kubectl --context its1 get managedclusters -L name
+
+
+Step 3 — Phase A: the control on a plain cluster (no KubeStellar)
+------------------------------------------------------------------
+  kubectl --context control apply -f job_seed.yaml
+  sleep 20
+  kubectl --context control -n job-msel get jobs \
+    -o custom-columns='NAME:.metadata.name,MANUAL:.spec.manualSelector,SELECTOR:.spec.selector.matchLabels,COMPLETIONS:.status.succeeded'
+
+  CONTROL: both Jobs exist and completed. job-manual-selector keeps the selector the user gave
+  (map[job:job-manual-selector]); job-default got a generated one (batch.kubernetes.io/controller-uid).
+
+  kubectl --context control delete namespace job-msel
+
+
+Step 4 — Phase B: the same Jobs through KubeStellar (the bug)
+--------------------------------------------------------------
+  kubectl --context wds1 apply -f job_seed.yaml
+  kubectl --context wds1 apply -f job_policy.yaml
+  sleep 60
+
+  # 4.1 the edges
+  for E in edge-1 edge-2; do
+    echo "== $E"
+    kubectl --context $E -n job-msel get jobs \
+      -o custom-columns='NAME:.metadata.name,MANUAL:.spec.manualSelector,SELECTOR:.spec.selector.matchLabels,COMPLETIONS:.status.succeeded'
+  done
+
+  # 4.2 what the hub sends: the Jobs inside the ManifestWorks for edge-1
+  kubectl --context its1 -n edge-1 get manifestwork \
+    -o jsonpath='{range .items[*].spec.workload.manifests[?(@.kind=="Job")]}{.metadata.name}  manualSelector={.spec.manualSelector}  selector={.spec.selector}{"\n"}{end}'
+
+  # 4.3 what the hub reports for them
+  kubectl --context its1 -n edge-1 get manifestwork \
+    -o jsonpath='{range .items[*].status.resourceStatus.manifests[?(@.resourceMeta.kind=="Job")]}{.resourceMeta.name}  {range .conditions[?(@.type=="Applied")]}Applied={.status}  {.message}{end}{"\n"}{end}'
+
+  BUG: on both edges only job-default exists (and completed); job-manual-selector is missing. In 4.2 the hub
+  sends job-manual-selector with manualSelector=true and an empty selector: the selector the user set on the WDS
+  was removed. In 4.3 its delivery is Applied=False with
+    Job.batch "job-manual-selector" is invalid: [spec.selector: Required value,
+    spec.template.metadata.labels: Invalid value: {"job":"job-manual-selector"}: `selector` does not match template `labels`]
+  It stays like this: the Job never runs on any edge.
+  (job-default also shows Applied=False: that is #3960, its re-apply being refused after it was created.)
+
+
+Snapshot
+--------
+  export KUBECONFIG=~/.kube/kubeflex
+  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex -V -Y -L
+
+
+Step 5 — Clean up
+-----------------
+  kubectl --context wds1 delete bindingpolicy job-manual-selector-repro
+  kubectl --context wds1 delete namespace job-msel

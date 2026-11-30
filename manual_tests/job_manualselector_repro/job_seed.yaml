@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: job-msel
+---
+# The Job under test: manualSelector: true, so the user supplies spec.selector (required by Kubernetes in this mode).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: job-manual-selector
+  namespace: job-msel
+spec:
+  manualSelector: true
+  selector:
+    matchLabels:
+      job: job-manual-selector
+  template:
+    metadata:
+      labels:
+        job: job-manual-selector
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: c
+        image: busybox:1.36
+        command: ["sh", "-c", "echo done; sleep 5"]
+---
+# Control: the same Job without manualSelector (the default). Kubernetes generates the selector itself.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: job-default
+  namespace: job-msel
+spec:
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+      - name: c
+        image: busybox:1.36
+        command: ["sh", "-c", "echo done; sleep 5"]

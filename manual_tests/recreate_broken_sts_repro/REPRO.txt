@@ -1,0 +1,248 @@
+Manual repro: recreating a broken StatefulSet on the WDS does not fix it on the edges
+=====================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/recreate_broken_sts_repro/
+
+Related: the recreate race (a recreate on the WDS is delivered to the edges as an in-place update). This bundle
+shows what that race does to a workload.
+
+Repro shape:
+  A StatefulSet whose Pods crash-loop cannot be fixed by updating it: the StatefulSet controller never replaces a
+  Pod that is not Ready (the "forced rollback" case in the Kubernetes documentation). Deleting it and creating the
+  fixed version (a recreate) is the way out.
+  Phase A — control, plain Kubernetes: update -> still broken; recreate -> fixed.
+  Phase B — the same recreate on the WDS, delivered by KubeStellar to edge-w1-1, edge-w1-2, edge-w1-3: the edges keep the
+    old StatefulSet and only update it, so they stay broken, while the delivery reports Applied=True /
+    Available=True.
+  Phase C — a StatefulSet whose Pods are unready cannot be scaled down by an update; a recreate with the lower
+    replica count does it on a plain cluster, but through KubeStellar the edges get an update and stay at the
+    old count.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  old.yaml     (StatefulSet broken-sts, 2 replicas, command "exit 1": the Pods crash-loop)
+  new.yaml     (the same StatefulSet, command "sleep 3600": the fix; nothing else differs)
+  scale_old.yaml   (StatefulSet unready-sts, 3 replicas, readiness on /tmp/ok)
+  scale_new.yaml   (the same StatefulSet with 0 replicas)
+  policy.yaml  (BindingPolicy: namespace recreate + StatefulSets broken-sts, unready-sts -> edge-w1-1, edge-w1-2, edge-w1-3)
+
+
+Step 1 — Install host prerequisites
+------------------------------------
+  cd /path/to/manual_tests/recreate_broken_sts_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup (hub kubeflex-w1, edges edge-w1-1, edge-w1-2, edge-w1-3) and a plain cluster
+----------------------------------------------------------------------------------------------------------------
+  export KUBECONFIG=~/.kube/kubeflex-w1
+  chmod +x setup_kubestellar.sh
+  ./setup_kubestellar.sh --name edge-w1 --host-name kubeflex-w1 --port 9444 --kubeconfig ~/.kube/kubeflex-w1
+
+  kubectl --context edge-w1-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-3 apply -f fix-klusterlet-rbac.yaml
+
+  # the plain cluster for the control (Step 3), not managed by KubeStellar
+  kind create cluster --name control-w1 --kubeconfig ~/.kube/kubeflex-w1
+  kubectl config rename-context kind-control-w1 control
+
+  # check: the three edges are registered and available, and carry the name labels the BindingPolicy selects on
+  kubectl --context its1 get managedclusters -L name
+
+  SUCCESS: edge-w1-1, edge-w1-2, edge-w1-3 with HUB ACCEPTED=true, JOINED=True, AVAILABLE=True, NAME=edge-w1-1/2/3.
+
+
+Step 3 — Phase A: the control on a plain cluster (no KubeStellar)
+------------------------------------------------------------------
+  (the plain cluster is the context "control", created in Step 2)
+  kubectl --context control create namespace recreate
+
+  # 3.1 the broken StatefulSet
+  kubectl --context control -n recreate apply -f old.yaml
+  sleep 30
+  kubectl --context control -n recreate get sts broken-sts \
+    -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+  kubectl --context control -n recreate get pods -L controller-revision-hash
+
+  Pods in Error / CrashLoopBackOff, restarts climbing.
+
+  # 3.2 UPDATE it to the fixed version
+  kubectl --context control -n recreate apply -f new.yaml
+  sleep 60
+  kubectl --context control -n recreate get sts broken-sts \
+    -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+  kubectl --context control -n recreate get pods -L controller-revision-hash
+
+  Still broken: generation 2 and a new update revision, but the current revision is the old one and both Pods are
+  still the old revision, crash-looping. The update never reaches the Pods.
+
+  # 3.3 RECREATE it as the fixed version
+  kubectl --context control -n recreate delete -f new.yaml --cascade=foreground --wait=true
+  kubectl --context control -n recreate apply -f new.yaml
+  sleep 30
+  kubectl --context control -n recreate get sts broken-sts \
+    -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+  kubectl --context control -n recreate get pods -L controller-revision-hash
+
+  CONTROL: fixed. A new UID, generation 1, and both Pods Running on the new revision.
+
+  kubectl --context control -n recreate delete -f new.yaml
+
+
+Step 4 — Phase B: the same recreate through KubeStellar (the bug)
+-----------------------------------------------------------------
+  # 4.1 the broken StatefulSet, delivered to the three edges
+  kubectl --context wds1 create namespace recreate
+  kubectl --context wds1 apply -f policy.yaml
+  kubectl --context wds1 -n recreate apply -f old.yaml
+  sleep 40
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+    kubectl --context $E -n recreate get pods -L controller-revision-hash
+  done
+
+  Every edge: Pods in Error / CrashLoopBackOff, as in 3.1.
+
+  # 4.2 RECREATE it as the fixed version on the WDS, as in 3.3
+  kubectl --context wds1 -n recreate get sts broken-sts -o jsonpath='WDS uid before: {.metadata.uid}{"\n"}'
+  kubectl --context wds1 -n recreate delete -f old.yaml --cascade=foreground --wait=true
+  kubectl --context wds1 -n recreate apply -f new.yaml
+  kubectl --context wds1 -n recreate get sts broken-sts -o jsonpath='WDS uid after:  {.metadata.uid}{"\n"}'
+  sleep 60
+
+  # 4.3 the edges
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}owners={.metadata.ownerReferences[*].name}{"\n"}'
+    kubectl --context $E -n recreate get pods -L controller-revision-hash
+  done
+
+  # 4.4 what the hub reports: the delivery to edge-w1-1 (its name ends with the new WDS uid)
+  kubectl --context its1 -n edge-w1-1 get manifestwork \
+    -o custom-columns='NAME:.metadata.name,APPLIED:.status.conditions[?(@.type=="Applied")].status,AVAILABLE:.status.conditions[?(@.type=="Available")].status'
+
+  # 4.5 the edge StatefulSet is the OLD object, updated: it was created before the WDS object it now belongs to,
+  #     and the work agent wrote to it after it was created
+  kubectl --context wds1 -n recreate get sts broken-sts \
+    -o jsonpath='WDS        uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation}{"\n"}'
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath="$E  uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation}  writes:{range .metadata.managedFields[*]} {.manager}/{.operation}@{.time}{end}{'\n'}"
+  done
+
+  The WDS object was created at the recreate (generation 1). Every edge StatefulSet was created EARLIER (at 4.1),
+  has generation 2, and shows a work-agent Update after its creation time: the new spec was written into the old
+  object. On the control cluster after 3.3, created is the time of the recreate and generation is 1.
+
+  BUG: the WDS holds a new StatefulSet (new uid), but on every edge the StatefulSet has the OLD uid, generation 2,
+  and is owned by the delivery of the new WDS object: the old edge StatefulSet was taken over and updated, not
+  recreated. So the edges are in the state of 3.2, not 3.3: the current revision is the old one and both Pods are
+  still the old, crash-looping revision. The delivery reports Applied=True / Available=True. Running 4.3 again
+  minutes later shows the same: it never recovers.
+
+  (The recreate is a race; with three edges on an idle setup it came out in place every time for us. If an edge
+  did get a new uid, that edge is fixed, as in 3.3; run 4.1-4.3 again.)
+
+
+Step 5 — Phase C: a StatefulSet that cannot scale down while its Pods are unready
+--------------------------------------------------------------------------------
+  When a StatefulSet's Pods are running but not Ready (for example the application lost a dependency), the
+  StatefulSet controller does not scale it down: lowering replicas has no effect (Kubernetes' OrderedReady
+  policy waits for unhealthy Pods): here the operator scales it to 0 and the Pods stay. Deleting it and creating
+  it with replicas 0 (a recreate) gets the operator out. Through KubeStellar the recreate arrives as an update, so the edges stay at the old count.
+  Here, removing /tmp/ok in each Pod makes it unready (see scale_old.yaml).
+
+  # 5.1 control, plain cluster: 3 Pods, then make them unready
+  kubectl --context control -n recreate apply -f scale_old.yaml
+  sleep 30
+  kubectl --context control -n recreate exec unready-sts-0 -- rm /tmp/ok
+  kubectl --context control -n recreate exec unready-sts-1 -- rm /tmp/ok
+  kubectl --context control -n recreate exec unready-sts-2 -- rm /tmp/ok
+  sleep 10
+  kubectl --context control -n recreate get sts unready-sts \
+    -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  kubectl --context control -n recreate get pods -l app=unready-sts
+
+  3 Pods Running, none Ready.
+
+  # 5.2 control: UPDATE replicas 3 -> 0
+  kubectl --context control -n recreate apply -f scale_new.yaml
+  sleep 60
+  kubectl --context control -n recreate get sts unready-sts \
+    -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  kubectl --context control -n recreate get pods -l app=unready-sts
+
+  Blocked: spec.replicas=0, but still 3 Pods (it stays like this; we checked for several minutes).
+
+  # 5.3 control: RECREATE with replicas 0
+  kubectl --context control -n recreate delete -f scale_new.yaml --cascade=foreground --wait=true
+  kubectl --context control -n recreate apply -f scale_new.yaml
+  sleep 40
+  kubectl --context control -n recreate get sts unready-sts \
+    -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  kubectl --context control -n recreate get pods -l app=unready-sts
+  # the new StatefulSet is there: READY 0/0, AGE about 40 s (created by the recreate)
+  kubectl --context control -n recreate get sts unready-sts
+
+  CONTROL: fixed. A new uid, replicas=0, and no Pods left; the StatefulSet itself exists, newly created.
+
+  kubectl --context control -n recreate delete -f scale_new.yaml
+
+  # 5.4 KubeStellar: 3 Pods on each of the three edges, then make them unready
+  kubectl --context wds1 apply -f policy.yaml
+  kubectl --context wds1 -n recreate apply -f scale_old.yaml
+  sleep 60
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    kubectl --context $E -n recreate exec unready-sts-0 -- rm /tmp/ok
+    kubectl --context $E -n recreate exec unready-sts-1 -- rm /tmp/ok
+    kubectl --context $E -n recreate exec unready-sts-2 -- rm /tmp/ok
+  done
+  sleep 10
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts unready-sts \
+      -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  done
+
+  # 5.5 KubeStellar: RECREATE with replicas 0 on the WDS, exactly as in 5.3
+  kubectl --context wds1 -n recreate get sts unready-sts -o jsonpath='WDS uid before: {.metadata.uid}{"\n"}'
+  kubectl --context wds1 -n recreate delete -f scale_new.yaml --cascade=foreground --wait=true
+  kubectl --context wds1 -n recreate apply -f scale_new.yaml
+  kubectl --context wds1 -n recreate get sts unready-sts -o jsonpath='WDS uid after:  {.metadata.uid}{"\n"}'
+  sleep 60
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts unready-sts \
+      -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+    kubectl --context $E -n recreate get pods -l app=unready-sts
+  done
+
+  BUG: every edge shows the state of 5.2, not 5.3: the old uid, spec.replicas=0, but still 3 Pods, none Ready.
+  The recreate that gets the operator out on a plain cluster is delivered as an update, which the StatefulSet
+  controller cannot act on.
+
+  kubectl --context wds1 -n recreate delete -f scale_new.yaml
+
+
+Snapshot
+--------
+  export KUBECONFIG=~/.kube/kubeflex-w1
+  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex-w1 -V -Y -L
+
+
+Step 6 — Clean up
+-----------------
+  kubectl --context wds1 delete bindingpolicy broken-sts
+  kubectl --context wds1 delete namespace recreate
+  kubectl --context control delete namespace recreate

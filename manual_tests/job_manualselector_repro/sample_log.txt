@@ -1,0 +1,151 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ export KUBECONFIG=~/.kube/kubeflex
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kind create cluster --name control --kubeconfig ~/.kube/kubeflex
+  kubectl config rename-context kind-control control
+Creating cluster "control" ...
+ ✓ Ensuring node image (kindest/node:v1.37.0) 🖼️
+ ✓ Preparing nodes 📦
+ ✓ Writing configuration 📜
+ ✓ Starting control-plane 🕹️
+ ✓ Installing CNI 🔌
+ ✓ Installing StorageClass 💾
+Set kubectl context to "kind-control"
+You can now use your cluster with:
+
+kubectl cluster-info --context kind-control --kubeconfig /users/mvn27/.kube/kubeflex
+
+Thanks for using kind! 😊
+Context "kind-control" renamed to "control".
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kubectl --context its1 get managedclusters -L name
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE   NAME
+edge-1   true           https://edge-1-control-plane:6443   True     True        21h   edge-1
+edge-2   true           https://edge-2-control-plane:6443   True     True        21h   edge-2
+edge-3   true           https://edge-3-control-plane:6443   True     True        12h   edge-3
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kubectl --context control apply -f job_seed.yaml
+namespace/job-msel created
+job.batch/job-manual-selector created
+job.batch/job-default created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kubectl --context control -n job-msel get jobs \
+    -o custom-columns='NAME:.metadata.name,MANUAL:.spec.manualSelector,SELECTOR:.spec.selector.matchLabels,COMPLETIONS:.status.succeeded'
+NAME                  MANUAL   SELECTOR                                                                       COMPLETIONS
+job-default           false    map[batch.kubernetes.io/controller-uid:794fe15b-9b3d-4280-a868-97d9eed98cef]   1
+job-manual-selector   true     map[job:job-manual-selector]                                                   1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$  kubectl --context control delete namespace job-msel
+namespace "job-msel" deleted
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kubectl --context wds1 apply -f job_seed.yaml
+  kubectl --context wds1 apply -f job_policy.yaml
+  sleep 60
+namespace/job-msel created
+job.batch/job-manual-selector created
+job.batch/job-default created
+bindingpolicy.control.kubestellar.io/job-manual-selector-repro created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ for E in edge-1 edge-2; do
+    echo "== $E"
+    kubectl --context $E -n job-msel get jobs \
+      -o custom-columns='NAME:.metadata.name,MANUAL:.spec.manualSelector,SELECTOR:.spec.selector.matchLabels,COMPLETIONS:.status.succeeded'
+  done
+== edge-1
+NAME          MANUAL   SELECTOR                                                                       COMPLETIONS
+job-default   false    map[batch.kubernetes.io/controller-uid:6eb1b59f-1ff2-49a5-8694-063165976259]   1
+== edge-2
+NAME          MANUAL   SELECTOR                                                                       COMPLETIONS
+job-default   false    map[batch.kubernetes.io/controller-uid:66bd29d3-1611-45bc-8f1d-5b1cb5fa5c48]   1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ kubectl --context its1 -n edge-1 get manifestwork \
+    -o jsonpath='{range .items[*].spec.workload.manifests[?(@.kind=="Job")]}{.metadata.name}  manualSelector={.spec.manualSelector}  selector={.spec.selector}{"\n"}{end}'
+job-manual-selector  manualSelector=true  selector=
+job-default  manualSelector=false  selector=
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ # 4.3 what the hub reports for them
+  kubectl --context its1 -n edge-1 get manifestwork \
+    -o jsonpath='{range .items[*].status.resourceStatus.manifests[?(@.resourceMeta.kind=="Job")]}{.resourceMeta.name}  {range .conditions[?(@.type=="Applied")]}Applied={.status}  {.message}{end}{"\n"}{end}'
+job-manual-selector  Applied=False  Failed to apply manifest: Job.batch "job-manual-selector" is invalid: [spec.selector: Required value, spec.template.metadata.labels: Invalid value: {"job":"job-manual-selector"}: `selector` does not match template `labels`]
+job-default  Applied=False  Failed to apply manifest: Job.batch "job-default" is invalid: [spec.selector: Required value, spec.template.metadata.labels: Invalid value: {"batch.kubernetes.io/job-name":"job-default","job-name":"job-default"}: `selector` does not match template `labels`, spec.selector: Invalid value: null: field is immutable, spec.template: Invalid value: {"labels":{"batch.kubernetes.io/job-name":"job-default","job-name":"job-default"},"Spec":{"Volumes":null,"InitContainers":null,"Containers":[{"Name":"c","Image":"busybox:1.36","Command":["sh","-c","echo done; sleep 5"],"Args":null,"WorkingDir":"","Ports":null,"EnvFrom":null,"Env":null,"Resources":{"Limits":null,"Requests":null,"Claims":null},"ResizePolicy":null,"RestartPolicy":null,"RestartPolicyRules":null,"VolumeMounts":null,"VolumeDevices":null,"LivenessProbe":null,"ReadinessProbe":null,"StartupProbe":null,"Lifecycle":null,"TerminationMessagePath":"/dev/termination-log","TerminationMessagePolicy":"File","ImagePullPolicy":"IfNotPresent","SecurityContext":null,"Stdin":false,"StdinOnce":false,"TTY":false}],"EphemeralContainers":null,"RestartPolicy":"Never","TerminationGracePeriodSeconds":30,"ActiveDeadlineSeconds":null,"DNSPolicy":"ClusterFirst","NodeSelector":null,"ServiceAccountName":"","AutomountServiceAccountToken":null,"NodeName":"","SecurityContext":{"HostNetwork":false,"HostPID":false,"HostIPC":false,"ShareProcessNamespace":null,"HostUsers":null,"SELinuxOptions":null,"WindowsOptions":null,"RunAsUser":null,"RunAsGroup":null,"RunAsNonRoot":null,"SupplementalGroups":null,"SupplementalGroupsPolicy":null,"FSGroup":null,"FSGroupChangePolicy":null,"Sysctls":null,"SeccompProfile":null,"AppArmorProfile":null,"SELinuxChangePolicy":null},"ImagePullSecrets":null,"Hostname":"","Subdomain":"","SetHostnameAsFQDN":null,"Affinity":null,"SchedulerName":"default-scheduler","Tolerations":null,"HostAliases":null,"PriorityClassName":"","Priority":null,"PreemptionPolicy":null,"DNSConfig":null,"ReadinessGates":null,"RuntimeClassName":null,"Overhead":null,"EnableServiceLinks":null,"TopologySpreadConstraints":null,"OS":null,"SchedulingGates":null,"ResourceClaims":null,"Resources":null,"HostnameOverride":null,"SchedulingGroup":null}}: field is immutable]
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-11-25_22:04:48
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-4xAU
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex
+Validating contexts(s):
+✔ control *
+✔ edge-1
+✔ edge-2
+✔ edge-3
+✔ its1
+✔ kind-kubeflex
+✔ ursa-oracle
+✔ ursa-oracle-2
+✔ ursa-oracle-3
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-p8lwv, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-8hf5z namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-r5xvm namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-4xAU/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-4xAU
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$

@@ -1,0 +1,21 @@
+# OLD: a broken StatefulSet. The container exits at once, so its Pods crash-loop and are never Ready.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: broken-sts
+spec:
+  replicas: 2
+  serviceName: broken-sts
+  selector:
+    matchLabels:
+      app: broken-sts
+  template:
+    metadata:
+      labels:
+        app: broken-sts
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: app
+        image: busybox:1.36
+        command: ["sh", "-c", "exit 1"]

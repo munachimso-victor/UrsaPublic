@@ -1,0 +1,12 @@
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: recreate-test-cm-edge1
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-1
+  downsync:
+  - objectNames:
+    - recreate
+    - recreate-cm

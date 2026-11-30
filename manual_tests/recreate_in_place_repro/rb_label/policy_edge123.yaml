@@ -1,0 +1,16 @@
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: recreate-test-rb-label-edge123
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-1
+  - matchLabels:
+      name: edge-2
+  - matchLabels:
+      name: edge-3
+  downsync:
+  - objectNames:
+    - recreate
+    - recreate-rb

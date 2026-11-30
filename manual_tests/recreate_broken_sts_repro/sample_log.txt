@@ -1,0 +1,386 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context its1 get managedclusters -L name
+kubectl --context control create namespace recreate
+NAME        HUB ACCEPTED   MANAGED CLUSTER URLS                   JOINED   AVAILABLE   AGE    NAME
+edge-w1-1   true           https://edge-w1-1-control-plane:6443   True     True        117m   edge-w1-1
+edge-w1-2   true           https://edge-w1-2-control-plane:6443   True     True        116m   edge-w1-2
+edge-w1-3   true           https://edge-w1-3-control-plane:6443   True     True        110m   edge-w1-3
+namespace/recreate created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate apply -f old.yaml
+statefulset.apps/broken-sts created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get sts broken-sts \
+    -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+uid=225bb62e-f94b-4a98-8b61-43c20decda97 generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -L controller-revision-hash
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    2 (18s ago)   21s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    2 (18s ago)   20s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -L controller-revision-hash
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    2 (24s ago)   27s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    2 (24s ago)   26s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -L controller-revision-hash
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    2 (31s ago)   34s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    2 (31s ago)   33s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -L controller-revision-hash
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (29s ago)   45s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (30s ago)   44s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 3.2 UPDATE it to the fixed version
+  kubectl --context control -n recreate apply -f new.yaml
+  sleep 60
+  kubectl --context control -n recreate get sts broken-sts \
+    -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+  kubectl --context control -n recreate get pods -L controller-revision-hash
+statefulset.apps/broken-sts configured
+uid=225bb62e-f94b-4a98-8b61-43c20decda97 generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+NAME           READY   STATUS   RESTARTS      AGE    CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    4 (84s ago)   2m1s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    4 (83s ago)   2m     broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -L controller-revision-hash
+NAME           READY   STATUS   RESTARTS       AGE     CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    4 (117s ago)   2m34s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    4 (116s ago)   2m33s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 3.3 RECREATE it as the fixed version
+  kubectl --context control -n recreate delete -f new.yaml --cascade=foreground --wait=true
+  kubectl --context control -n recreate apply -f new.yaml
+  sleep 30
+  kubectl --context control -n recreate get sts broken-sts \
+    -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+  kubectl --context control -n recreate get pods -L controller-revision-hash
+statefulset.apps "broken-sts" deleted from recreate namespace
+statefulset.apps/broken-sts created
+uid=ff74ad96-be91-420a-8d27-821e2beda932 generation=1 current=broken-sts-6977cf6796 update=broken-sts-6977cf6796
+NAME           READY   STATUS    RESTARTS   AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   1/1     Running   0          30s   broken-sts-6977cf6796
+broken-sts-1   1/1     Running   0          29s   broken-sts-6977cf6796
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -L controller-revision-hash
+NAME           READY   STATUS    RESTARTS   AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   1/1     Running   0          41s   broken-sts-6977cf6796
+broken-sts-1   1/1     Running   0          40s   broken-sts-6977cf6796
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 4.1 the broken StatefulSet, delivered to the three edges
+  kubectl --context wds1 create namespace recreate
+  kubectl --context wds1 apply -f policy.yaml
+  kubectl --context wds1 -n recreate apply -f old.yaml
+  sleep 40
+namespace/recreate created
+bindingpolicy.control.kubestellar.io/broken-sts created
+statefulset.apps/broken-sts created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}'
+    kubectl --context $E -n recreate get pods -L controller-revision-hash
+  done
+== edge-w1-1
+uid=0b51c5d3-e82c-4ec6-942e-4a8d96949fd3 generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (31s ago)   47s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (31s ago)   46s   broken-sts-6f88d8c89c
+== edge-w1-2
+uid=040b6f17-b301-4709-b097-5b783658483d generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (33s ago)   48s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (35s ago)   47s   broken-sts-6f88d8c89c
+== edge-w1-3
+uid=59933757-4d98-4436-bca6-b317c31a7f08 generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (34s ago)   47s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (34s ago)   47s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ for E in edge-w1-1 edge-w1-2 edge-w1-3; do     echo "== $E";     kubectl --context $E -n recreate get sts broken-sts       -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}';     kubectl --context $E -n recreate get pods -L controller-revision-hash;   done
+== edge-w1-1
+uid=0b51c5d3-e82c-4ec6-942e-4a8d96949fd3 generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (35s ago)   51s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (35s ago)   50s   broken-sts-6f88d8c89c
+== edge-w1-2
+uid=040b6f17-b301-4709-b097-5b783658483d generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (36s ago)   51s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (38s ago)   50s   broken-sts-6f88d8c89c
+== edge-w1-3
+uid=59933757-4d98-4436-bca6-b317c31a7f08 generation=1 current=broken-sts-6f88d8c89c update=broken-sts-6f88d8c89c
+NAME           READY   STATUS   RESTARTS      AGE   CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    3 (37s ago)   50s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    3 (37s ago)   50s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context wds1 -n recreate get sts broken-sts -o jsonpath='WDS uid before: {.metadata.uid}{"\n"}'
+  kubectl --context wds1 -n recreate delete -f old.yaml --cascade=foreground --wait=true
+  kubectl --context wds1 -n recreate apply -f new.yaml
+  kubectl --context wds1 -n recreate get sts broken-sts -o jsonpath='WDS uid after:  {.metadata.uid}{"\n"}'
+  sleep 60
+WDS uid before: 64b55ae8-08bb-4cf4-b111-73c8f079af04
+statefulset.apps "broken-sts" deleted from recreate namespace
+statefulset.apps/broken-sts created
+WDS uid after:  d0245f56-3961-4848-8386-c0e9f8bb3b39
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}owners={.metadata.ownerReferences[*].name}{"\n"}'
+    kubectl --context $E -n recreate get pods -L controller-revision-hash
+  done
+== edge-w1-1
+uid=0b51c5d3-e82c-4ec6-942e-4a8d96949fd3 generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+owners=9bf2fd83bb63f2e784efa779dbc486f1801d300f7d1154f98291a4bdb5859025-9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39
+NAME           READY   STATUS   RESTARTS        AGE     CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    4 (2m9s ago)    2m52s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    4 (2m13s ago)   2m51s   broken-sts-6f88d8c89c
+== edge-w1-2
+uid=040b6f17-b301-4709-b097-5b783658483d generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+owners=9bf2fd83bb63f2e784efa779dbc486f1801d300f7d1154f98291a4bdb5859025-9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39
+NAME           READY   STATUS   RESTARTS       AGE     CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    4 (2m7s ago)   2m52s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    5 (87s ago)    2m51s   broken-sts-6f88d8c89c
+== edge-w1-3
+uid=59933757-4d98-4436-bca6-b317c31a7f08 generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+owners=9bf2fd83bb63f2e784efa779dbc486f1801d300f7d1154f98291a4bdb5859025-9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39
+NAME           READY   STATUS             RESTARTS      AGE     CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error              5 (85s ago)   2m52s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     CrashLoopBackOff   4 (77s ago)   2m52s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath='uid={.metadata.uid} generation={.metadata.generation} current={.status.currentRevision} update={.status.updateRevision}{"\n"}owners={.metadata.ownerReferences[*].name}{"\n"}'
+    kubectl --context $E -n recreate get pods -L controller-revision-hash
+  done
+== edge-w1-1
+uid=0b51c5d3-e82c-4ec6-942e-4a8d96949fd3 generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+owners=9bf2fd83bb63f2e784efa779dbc486f1801d300f7d1154f98291a4bdb5859025-9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39
+NAME           READY   STATUS   RESTARTS        AGE    CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    5 (87s ago)     3m4s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    4 (2m25s ago)   3m3s   broken-sts-6f88d8c89c
+== edge-w1-2
+uid=040b6f17-b301-4709-b097-5b783658483d generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+owners=9bf2fd83bb63f2e784efa779dbc486f1801d300f7d1154f98291a4bdb5859025-9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39
+NAME           READY   STATUS   RESTARTS      AGE    CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    5 (93s ago)   3m4s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    5 (99s ago)   3m3s   broken-sts-6f88d8c89c
+== edge-w1-3
+uid=59933757-4d98-4436-bca6-b317c31a7f08 generation=2 current=broken-sts-6f88d8c89c update=broken-sts-6977cf6796
+owners=9bf2fd83bb63f2e784efa779dbc486f1801d300f7d1154f98291a4bdb5859025-9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39
+NAME           READY   STATUS   RESTARTS      AGE    CONTROLLER-REVISION-HASH
+broken-sts-0   0/1     Error    5 (97s ago)   3m4s   broken-sts-6f88d8c89c
+broken-sts-1   0/1     Error    5 (89s ago)   3m4s   broken-sts-6f88d8c89c
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context its1 -n edge-w1-1 get manifestwork \
+    -o custom-columns='NAME:.metadata.name,APPLIED:.status.conditions[?(@.type=="Applied")].status,AVAILABLE:.status.conditions[?(@.type=="Available")].status'
+NAME                                                                             APPLIED   AVAILABLE
+9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-81823a6b-65b2-4def-bf79-135e23cb5215   True      True
+9704b383-ef03-45fa-aaa0-449ff878f87d-wds1-d0245f56-3961-4848-8386-c0e9f8bb3b39   True      True
+addon-addon-status-deploy-0                                                      True      True
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 4.5 the edge StatefulSet is the OLD object, updated: it was created before the WDS object it now belongs to,
+  #     and the work agent wrote to it after it was created
+  kubectl --context wds1 -n recreate get sts broken-sts \
+    -o jsonpath='WDS        uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation}{"\n"}'
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    kubectl --context $E -n recreate get sts broken-sts \
+      -o jsonpath="$E  uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation}  writes:{range .metadata.managedFields[*]} {.manager}/{.operation}@{.time}{end}{'\n'}"
+  done
+WDS        uid=d0245f56-3961-4848-8386-c0e9f8bb3b39 created=2026-11-25T18:53:43Z generation=1
+edge-w1-1  uid=0b51c5d3-e82c-4ec6-942e-4a8d96949fd3 created=2026-11-25T18:52:32Z generation=2  writes: work-agent/Update@2026-11-25T18:53:45Z kube-controller-manager/Update@2026-11-25T18:55:39Z
+edge-w1-2  uid=040b6f17-b301-4709-b097-5b783658483d created=2026-11-25T18:52:32Z generation=2  writes: work-agent/Update@2026-11-25T18:53:45Z kube-controller-manager/Update@2026-11-25T18:55:28Z
+edge-w1-3  uid=59933757-4d98-4436-bca6-b317c31a7f08 created=2026-11-25T18:52:33Z generation=2  writes: work-agent/Update@2026-11-25T18:53:46Z kube-controller-manager/Update@2026-11-25T18:55:35Z
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 5.1 control, plain cluster: 3 Pods, then make them unready
+  kubectl --context control -n recreate apply -f scale_old.yaml
+  sleep 30
+statefulset.apps/unready-sts created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate exec unready-sts-0 -- rm /tmp/ok
+  kubectl --context control -n recreate exec unready-sts-1 -- rm /tmp/ok
+  kubectl --context control -n recreate exec unready-sts-2 -- rm /tmp/ok
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get sts unready-sts \
+    -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  kubectl --context control -n recreate get pods -l app=unready-sts
+uid=04708c06-dace-44a8-9563-5c9df1804a77 spec.replicas=3 replicas=3 ready=
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          100s
+unready-sts-1   0/1     Running   0          100s
+unready-sts-2   0/1     Running   0          99s
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate apply -f scale_new.yaml
+statefulset.apps/unready-sts configured
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get sts unready-sts \
+    -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  kubectl --context control -n recreate get pods -l app=unready-sts
+uid=04708c06-dace-44a8-9563-5c9df1804a77 spec.replicas=0 replicas=3 ready=
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          2m48s
+unready-sts-1   0/1     Running   0          2m48s
+unready-sts-2   0/1     Running   0          2m47s
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -l app=unready-sts
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          3m5s
+unready-sts-1   0/1     Running   0          3m5s
+unready-sts-2   0/1     Running   0          3m4s
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -l app=unready-sts
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          3m8s
+unready-sts-1   0/1     Running   0          3m8s
+unready-sts-2   0/1     Running   0          3m7s
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate delete -f scale_new.yaml --cascade=foreground --wait=true
+  kubectl --context control -n recreate apply -f scale_new.yaml
+statefulset.apps "unready-sts" deleted from recreate namespace
+statefulset.apps/unready-sts created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get sts unready-sts \
+    -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  kubectl --context control -n recreate get pods -l app=unready-sts
+uid=986e5be4-e65d-4afe-9488-30a31285048c spec.replicas=0 replicas=0 ready=
+No resources found in recreate namespace.
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get pods -l app=unready-sts
+No resources found in recreate namespace.
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate get sts unready-sts
+NAME          READY   AGE
+unready-sts   0/0     2m51s
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ kubectl --context control -n recreate delete -f scale_new.yaml
+statefulset.apps "unready-sts" deleted from recreate namespace
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 5.4 KubeStellar: 3 Pods on each of the three edges, then make them unready
+  kubectl --context wds1 apply -f policy.yaml
+  kubectl --context wds1 -n recreate apply -f scale_old.yaml
+  sleep 60
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    kubectl --context $E -n recreate exec unready-sts-0 -- rm /tmp/ok
+    kubectl --context $E -n recreate exec unready-sts-1 -- rm /tmp/ok
+    kubectl --context $E -n recreate exec unready-sts-2 -- rm /tmp/ok
+  done
+  sleep 10
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts unready-sts \
+      -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+  done
+bindingpolicy.control.kubestellar.io/broken-sts configured
+statefulset.apps/unready-sts created
+== edge-w1-1
+uid=04593d78-8fcc-4e82-be61-14f8d1931423 spec.replicas=3 replicas=3 ready=
+== edge-w1-2
+uid=ff4c29c0-8ba8-46ec-a7db-0c165220b1ae spec.replicas=3 replicas=3 ready=
+== edge-w1-3
+uid=d05baf6c-0fad-46d5-aa99-fe850505b4f3 spec.replicas=3 replicas=3 ready=
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ # 5.5 KubeStellar: RECREATE with replicas 0 on the WDS, exactly as in 5.3
+  kubectl --context wds1 -n recreate get sts unready-sts -o jsonpath='WDS uid before: {.metadata.uid}{"\n"}'
+  kubectl --context wds1 -n recreate delete -f scale_new.yaml --cascade=foreground --wait=true
+  kubectl --context wds1 -n recreate apply -f scale_new.yaml
+  kubectl --context wds1 -n recreate get sts unready-sts -o jsonpath='WDS uid after:  {.metadata.uid}{"\n"}'
+  sleep 60
+  for E in edge-w1-1 edge-w1-2 edge-w1-3; do
+    echo "== $E"
+    kubectl --context $E -n recreate get sts unready-sts \
+      -o jsonpath='uid={.metadata.uid} spec.replicas={.spec.replicas} replicas={.status.replicas} ready={.status.readyReplicas}{"\n"}'
+    kubectl --context $E -n recreate get pods -l app=unready-sts
+  done
+WDS uid before: 39c9a839-9fca-4aab-ba92-66dcd085a982
+statefulset.apps "unready-sts" deleted from recreate namespace
+statefulset.apps/unready-sts created
+WDS uid after:  8b1ebdb8-713e-485c-8a12-5c32cc165c23
+== edge-w1-1
+uid=04593d78-8fcc-4e82-be61-14f8d1931423 spec.replicas=0 replicas=3 ready=
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          3m2s
+unready-sts-1   0/1     Running   0          3m1s
+unready-sts-2   0/1     Running   0          3m1s
+== edge-w1-2
+uid=ff4c29c0-8ba8-46ec-a7db-0c165220b1ae spec.replicas=0 replicas=3 ready=
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          3m1s
+unready-sts-1   0/1     Running   0          3m1s
+unready-sts-2   0/1     Running   0          3m
+== edge-w1-3
+uid=d05baf6c-0fad-46d5-aa99-fe850505b4f3 spec.replicas=0 replicas=3 ready=
+NAME            READY   STATUS    RESTARTS   AGE
+unready-sts-0   0/1     Running   0          3m
+unready-sts-1   0/1     Running   0          3m
+unready-sts-2   0/1     Running   0          2m59s
+
+
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$ export KUBECONFIG=~/.kube/kubeflex-w1
+bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+  -K ~/.kube/kubeflex-w1 -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-11-25_13:48:47
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-TJv1
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex-w1
+Validating contexts(s):
+✔ control *
+✔ edge-w1-1
+✔ edge-w1-2
+✔ edge-w1-3
+✔ its1
+✔ kind-kubeflex-w1
+✔ ursa-oracle-w1
+✔ ursa-oracle-w1-2
+✔ ursa-oracle-w1-3
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex-w1
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex-w1
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-76m2f, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex-w1, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex-w1, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-4q25t namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-9c68r namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-TJv1/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-TJv1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_broken_sts_repro$

@@ -1,0 +1,140 @@
+Manual repro: a recreate on the WDS caught by a disconnect makes the edge object flip between the old and the new spec
+======================================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/recreate_disconnect_fight_repro/
+
+Related: the recreate race (a recreate on the WDS is delivered to the edges as an in-place update). This bundle shows
+what that race does when an edge is disconnected from the hub in the middle of the recreate.
+
+Repro shape:
+  A Deployment is recreated on the WDS (delete, then create) with a new image, and each edge is disconnected from the
+  hub the moment the new spec first lands on it (an unforeseen disconnect in the middle of the recreate). An edge
+  caught after the new delivery took the object over, but before the old delivery's delete, has two owners for the
+  whole disconnect. At every agent resync (about every 5 minutes) the work agent re-applies both, so the edge object
+  loops between the old and the new image for as long as the disconnect lasts.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  old.yaml        (Deployment fight-deploy, 2 replicas, image busybox:1.36)
+  new.yaml        (the same Deployment with image busybox:1.37; nothing else differs)
+  policy.yaml     (BindingPolicy fight: namespace fight + Deployment fight-deploy -> edge-w1-1, edge-w1-2, edge-w1-3)
+  fight_test.sh   (recreate OLD -> NEW on the WDS, cut each edge on its first landing, watch, verdict per edge)
+
+
+Step 1 — Install host prerequisites
+------------------------------------
+  cd /path/to/manual_tests/recreate_disconnect_fight_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup (hub kubeflex-w1, edges edge-w1-1, edge-w1-2, edge-w1-3)
+--------------------------------------------------------------------------------------------
+  export KUBECONFIG=~/.kube/kubeflex-w1
+  chmod +x setup_kubestellar.sh
+  ./setup_kubestellar.sh --name edge-w1 --host-name kubeflex-w1 --port 9444 --kubeconfig ~/.kube/kubeflex-w1
+
+  kubectl --context edge-w1-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-3 apply -f fix-klusterlet-rbac.yaml
+
+  # check: the three edges are registered and available, and carry the name labels the BindingPolicy selects on
+  kubectl --context its1 get managedclusters -L name
+
+  SUCCESS: edge-w1-1, edge-w1-2, edge-w1-3 with HUB ACCEPTED=true, JOINED=True, AVAILABLE=True, NAME=edge-w1-1/2/3.
+
+
+How the script works
+--------------------
+    ./fight_test.sh OLD.yaml NEW.yaml [ROUNDS]     (default 1 round)
+
+  The edges and the namespace come from policy.yaml. Each round: create OLD on the WDS and wait until every edge has
+  it; start a watch on every edge (the object, and its Pods); recreate it on the WDS (delete -f OLD
+  --cascade=foreground --wait=true, then apply -f NEW); cut each edge the moment its watch first shows the new value;
+  keep it cut 12 minutes, reconnect it, watch 2 more minutes; print, per edge, the verdict and the events; delete it
+  and wait until the edges are empty.
+
+  The cut: an iptables rule inside the edge's Kind node drops all traffic to and from the hub's Kind node (its address
+  is looked up with docker inspect), so the work agent cannot reach the hub. The edge itself keeps running, and the
+  script still watches it from the host. Reconnecting removes the rule. Needs docker and root inside the Kind nodes
+  (docker exec -u 0), which Kind provides.
+
+  Every edge object is owned by the delivery it came from, and the delivery is named after the WDS object's UID. The
+  watch prints those owners as WDS UIDs (first 8 characters), so the events show which WDS object the edge object
+  belongs to at each moment.
+
+  Settings (environment): CUT_S (default 720: a cut starts anywhere in the agent's ~5-minute resync cycle, so 12 minutes
+  always covers two resyncs), AFTER_S (default 120), FIELD (the field that changes, default the first container's
+  image), HUB (default kubeflex-w1).
+
+
+Step 3 — Recreate the Deployment with a disconnect in the middle (the bug)
+---------------------------------------------------------------------------
+  chmod +x fight_test.sh
+  ./fight_test.sh old.yaml new.yaml 5
+
+  (about 15 min per round, so about 80 min for 5 rounds)
+
+  BUG: an edge caught with two owners (the old WDS object and the new one) loops during the disconnect. At every
+  resync the work agent applies both deliveries it holds, one after the other, so the image goes back to the old one
+  and then to the new one again; when the order comes out the other way, the edge runs the OLD image until the next
+  resync, 5 minutes later. The verdict line per edge counts the flips back to the old value (and any old-image Pods
+  created after the new value had landed). After the reconnect the old delivery's delete only drops its owner, and the
+  edge settles on the new image with the same UID: the recreate was never carried out.
+
+  Example from our run, one edge (5 rounds, 3 edges: all 15 edges fought; on 6 of them the Deployment rolled its
+  Pods back to the old image during the cut, 16 old-image Pods in all):
+
+        23:21:07  ADDED     uid 73b72b55  value=busybox:1.36  owners: 9fa57ea6
+        23:21:12  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:21:12    Pod created  fight-deploy-6789c78f4-kb9g4         image=busybox:1.37
+        23:21:12  ---- link cut ----
+        23:21:12    Pod created  fight-deploy-6789c78f4-t58f4         image=busybox:1.37
+        23:21:15    Pod deleted  fight-deploy-577869f799-r2hns        image=busybox:1.36
+        23:21:15    Pod deleted  fight-deploy-577869f799-zmqhm        image=busybox:1.36
+        23:21:29  MODIFIED  uid 73b72b55  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:21:29    Pod created  fight-deploy-577869f799-srzqq        image=busybox:1.36
+        23:21:30    Pod created  fight-deploy-577869f799-wpf2c        image=busybox:1.36
+        23:21:33    Pod deleted  fight-deploy-6789c78f4-t58f4         image=busybox:1.37
+        23:21:34    Pod deleted  fight-deploy-6789c78f4-kb9g4         image=busybox:1.37
+        23:26:29  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:26:29    Pod created  fight-deploy-6789c78f4-zn74n         image=busybox:1.37
+        23:26:30    Pod created  fight-deploy-6789c78f4-crf55         image=busybox:1.37
+        23:26:33    Pod deleted  fight-deploy-577869f799-srzqq        image=busybox:1.36
+        23:26:34    Pod deleted  fight-deploy-577869f799-wpf2c        image=busybox:1.36
+        23:31:29  MODIFIED  uid 73b72b55  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:31:29    Pod created  fight-deploy-577869f799-m2qzp        image=busybox:1.36
+        23:31:30    Pod created  fight-deploy-577869f799-bhrhl        image=busybox:1.36
+        23:31:33    Pod deleted  fight-deploy-6789c78f4-zn74n         image=busybox:1.37
+        23:31:34    Pod deleted  fight-deploy-6789c78f4-crf55         image=busybox:1.37
+        23:33:12  ---- link restored ----
+        23:33:15  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: beef830b
+        23:33:15    Pod created  fight-deploy-6789c78f4-c92mt         image=busybox:1.37
+        23:33:16    Pod created  fight-deploy-6789c78f4-bttsf         image=busybox:1.37
+        23:33:19    Pod deleted  fight-deploy-577869f799-m2qzp        image=busybox:1.36
+        23:33:19    Pod deleted  fight-deploy-577869f799-bhrhl        image=busybox:1.36
+
+    The WDS has only the new Deployment (beef830b), but during the disconnect the edge Deployment went back to the old
+    image twice (23:21:29 and 23:31:29), and each time the Deployment controller replaced every Pod with an old-image
+    Pod; at 23:26:29 and after the reconnect it rolled them forward again.
+
+  (An edge whose old owner is already dropped when it is cut does not loop: it was updated in place before the cut,
+  as in the recreate race itself.)
+
+
+Snapshot
+--------
+  export KUBECONFIG=~/.kube/kubeflex-w1
+  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex-w1 -V -Y -L
+
+
+Step 4 — Clean up
+-----------------
+  (fight_test.sh deletes the object after every round and its BindingPolicy at the end, and removes the cuts)
+  kubectl --context wds1 delete namespace fight

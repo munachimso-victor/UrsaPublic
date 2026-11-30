@@ -1,0 +1,389 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$  export KUBECONFIG=~/.kube/kubeflex-w1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$   kubectl --context edge-w1-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-3 apply -f fix-klusterlet-rbac.yaml
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/job_manualselector_repro$ export KUBECONFIG=~/.kube/kubeflex-w1
+cd /data/Ursa_wt/plan_t/manual_tests/recreate_disconnect_fight_repro
+./fight_test.sh old.yaml new.yaml 5
+fight test: deployment.apps/fight-deploy  edges: edge-w1-1 edge-w1-2 edge-w1-3  .spec.template.spec.containers[0].image: busybox:1.36 -> busybox:1.37  rounds=5  cut 720s
+round 1
+         23:21:07  OLD on every edge
+         23:21:10  recreated on the WDS: delete -f old.yaml, apply -f new.yaml
+         23:21:12  CUT edge-w1-1 on its first landing (MODIFIED, uid 8378c759)
+         23:21:12  CUT edge-w1-2 on its first landing (MODIFIED, uid 73b72b55)
+         23:21:12  CUT edge-w1-3 on its first landing (MODIFIED, uid 52e1220d)
+         23:33:12  RECONNECT edge-w1-1
+         23:33:12  RECONNECT edge-w1-2
+         23:33:12  RECONNECT edge-w1-3
+  edge-w1-1  -> FIGHT: back to the old value 3 time(s) after the new one landed
+        23:21:07    Pod created  fight-deploy-577869f799-t7pxs        image=busybox:1.36
+        23:21:07  ADDED     uid 8378c759  value=busybox:1.36  owners: 9fa57ea6
+        23:21:07    Pod created  fight-deploy-577869f799-x79bb        image=busybox:1.36
+        23:21:12  MODIFIED  uid 8378c759  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:21:12    Pod created  fight-deploy-6789c78f4-npxzr         image=busybox:1.37
+        23:21:12  ---- link cut ----
+        23:21:12    Pod created  fight-deploy-6789c78f4-nnhxn         image=busybox:1.37
+        23:21:15    Pod deleted  fight-deploy-577869f799-x79bb        image=busybox:1.36
+        23:21:15    Pod deleted  fight-deploy-577869f799-t7pxs        image=busybox:1.36
+        23:21:29  MODIFIED  uid 8378c759  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:21:29  MODIFIED  uid 8378c759  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:26:29  MODIFIED  uid 8378c759  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:26:29  MODIFIED  uid 8378c759  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:31:29  MODIFIED  uid 8378c759  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:31:29  MODIFIED  uid 8378c759  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:33:12  ---- link restored ----
+        23:33:14  MODIFIED  uid 8378c759  value=busybox:1.37  owners: beef830b
+  edge-w1-2  -> FIGHT: back to the old value 2 time(s) after the new one landed; old-image Pods created after the new value landed: 4
+        23:21:07  ADDED     uid 73b72b55  value=busybox:1.36  owners: 9fa57ea6
+        23:21:07    Pod created  fight-deploy-577869f799-r2hns        image=busybox:1.36
+        23:21:07    Pod created  fight-deploy-577869f799-zmqhm        image=busybox:1.36
+        23:21:12  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:21:12    Pod created  fight-deploy-6789c78f4-kb9g4         image=busybox:1.37
+        23:21:12  ---- link cut ----
+        23:21:12    Pod created  fight-deploy-6789c78f4-t58f4         image=busybox:1.37
+        23:21:15    Pod deleted  fight-deploy-577869f799-r2hns        image=busybox:1.36
+        23:21:15    Pod deleted  fight-deploy-577869f799-zmqhm        image=busybox:1.36
+        23:21:29  MODIFIED  uid 73b72b55  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:21:29    Pod created  fight-deploy-577869f799-srzqq        image=busybox:1.36
+        23:21:30    Pod created  fight-deploy-577869f799-wpf2c        image=busybox:1.36
+        23:21:33    Pod deleted  fight-deploy-6789c78f4-t58f4         image=busybox:1.37
+        23:21:34    Pod deleted  fight-deploy-6789c78f4-kb9g4         image=busybox:1.37
+        23:26:29  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:26:29    Pod created  fight-deploy-6789c78f4-zn74n         image=busybox:1.37
+        23:26:30    Pod created  fight-deploy-6789c78f4-crf55         image=busybox:1.37
+        23:26:33    Pod deleted  fight-deploy-577869f799-srzqq        image=busybox:1.36
+        23:26:34    Pod deleted  fight-deploy-577869f799-wpf2c        image=busybox:1.36
+        23:31:29  MODIFIED  uid 73b72b55  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:31:29    Pod created  fight-deploy-577869f799-m2qzp        image=busybox:1.36
+        23:31:30    Pod created  fight-deploy-577869f799-bhrhl        image=busybox:1.36
+        23:31:33    Pod deleted  fight-deploy-6789c78f4-zn74n         image=busybox:1.37
+        23:31:34    Pod deleted  fight-deploy-6789c78f4-crf55         image=busybox:1.37
+        23:33:12  ---- link restored ----
+        23:33:15  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:33:15    Pod created  fight-deploy-6789c78f4-c92mt         image=busybox:1.37
+        23:33:15  MODIFIED  uid 73b72b55  value=busybox:1.37  owners: beef830b
+        23:33:16    Pod created  fight-deploy-6789c78f4-bttsf         image=busybox:1.37
+        23:33:19    Pod deleted  fight-deploy-577869f799-m2qzp        image=busybox:1.36
+        23:33:19    Pod deleted  fight-deploy-577869f799-bhrhl        image=busybox:1.36
+  edge-w1-3  -> FIGHT: back to the old value 3 time(s) after the new one landed
+        23:21:07    Pod created  fight-deploy-577869f799-8kb92        image=busybox:1.36
+        23:21:07    Pod created  fight-deploy-577869f799-m7lp7        image=busybox:1.36
+        23:21:07  ADDED     uid 52e1220d  value=busybox:1.36  owners: 9fa57ea6
+        23:21:12  MODIFIED  uid 52e1220d  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:21:12    Pod created  fight-deploy-6789c78f4-k9r4t         image=busybox:1.37
+        23:21:12  ---- link cut ----
+        23:21:13    Pod created  fight-deploy-6789c78f4-22zqz         image=busybox:1.37
+        23:21:16    Pod deleted  fight-deploy-577869f799-m7lp7        image=busybox:1.36
+        23:21:16    Pod deleted  fight-deploy-577869f799-8kb92        image=busybox:1.36
+        23:22:19  MODIFIED  uid 52e1220d  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:22:19  MODIFIED  uid 52e1220d  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:27:19  MODIFIED  uid 52e1220d  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:27:19  MODIFIED  uid 52e1220d  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:32:19  MODIFIED  uid 52e1220d  value=busybox:1.36  owners: 9fa57ea6 beef830b
+        23:32:19  MODIFIED  uid 52e1220d  value=busybox:1.37  owners: 9fa57ea6 beef830b
+        23:33:12  ---- link restored ----
+        23:33:53  MODIFIED  uid 52e1220d  value=busybox:1.37  owners: beef830b
+round 2
+         23:36:14  OLD on every edge
+         23:36:17  recreated on the WDS: delete -f old.yaml, apply -f new.yaml
+         23:36:19  CUT edge-w1-2 on its first landing (MODIFIED, uid 572ead1a)
+         23:36:19  CUT edge-w1-1 on its first landing (MODIFIED, uid a4d4bd9e)
+         23:36:19  CUT edge-w1-3 on its first landing (MODIFIED, uid 40a3fd75)
+         23:48:19  RECONNECT edge-w1-1
+         23:48:19  RECONNECT edge-w1-2
+         23:48:20  RECONNECT edge-w1-3
+  edge-w1-1  -> FIGHT: back to the old value 3 time(s) after the new one landed
+        23:36:14  ADDED     uid a4d4bd9e  value=busybox:1.36  owners: f4390273
+        23:36:14    Pod created  fight-deploy-577869f799-j4smv        image=busybox:1.36
+        23:36:14    Pod created  fight-deploy-577869f799-xdwsf        image=busybox:1.36
+        23:36:18  MODIFIED  uid a4d4bd9e  value=busybox:1.37  owners: f4390273 b9433586
+        23:36:19    Pod created  fight-deploy-6789c78f4-p7d7l         image=busybox:1.37
+        23:36:19  ---- link cut ----
+        23:36:19    Pod created  fight-deploy-6789c78f4-vr8mh         image=busybox:1.37
+        23:36:22    Pod deleted  fight-deploy-577869f799-j4smv        image=busybox:1.36
+        23:36:23    Pod deleted  fight-deploy-577869f799-xdwsf        image=busybox:1.36
+        23:36:29  MODIFIED  uid a4d4bd9e  value=busybox:1.36  owners: f4390273 b9433586
+        23:36:29  MODIFIED  uid a4d4bd9e  value=busybox:1.37  owners: f4390273 b9433586
+        23:41:29  MODIFIED  uid a4d4bd9e  value=busybox:1.36  owners: f4390273 b9433586
+        23:41:29  MODIFIED  uid a4d4bd9e  value=busybox:1.37  owners: f4390273 b9433586
+        23:46:29  MODIFIED  uid a4d4bd9e  value=busybox:1.36  owners: f4390273 b9433586
+        23:46:29  MODIFIED  uid a4d4bd9e  value=busybox:1.37  owners: f4390273 b9433586
+        23:48:19  ---- link restored ----
+        23:48:57  MODIFIED  uid a4d4bd9e  value=busybox:1.37  owners: b9433586
+  edge-w1-2  -> FIGHT: back to the old value 2 time(s) after the new one landed; old-image Pods created after the new value landed: 2
+        23:36:14    Pod created  fight-deploy-577869f799-d7nxp        image=busybox:1.36
+        23:36:14    Pod created  fight-deploy-577869f799-wrn6t        image=busybox:1.36
+        23:36:14  ADDED     uid 572ead1a  value=busybox:1.36  owners: f4390273
+        23:36:19  MODIFIED  uid 572ead1a  value=busybox:1.37  owners: f4390273 b9433586
+        23:36:19    Pod created  fight-deploy-6789c78f4-lw2x6         image=busybox:1.37
+        23:36:19  ---- link cut ----
+        23:36:19    Pod created  fight-deploy-6789c78f4-85g49         image=busybox:1.37
+        23:36:23    Pod deleted  fight-deploy-577869f799-wrn6t        image=busybox:1.36
+        23:36:23    Pod deleted  fight-deploy-577869f799-d7nxp        image=busybox:1.36
+        23:36:29  MODIFIED  uid 572ead1a  value=busybox:1.36  owners: f4390273 b9433586
+        23:36:30    Pod created  fight-deploy-577869f799-5qt2w        image=busybox:1.36
+        23:36:30    Pod created  fight-deploy-577869f799-bj9wp        image=busybox:1.36
+        23:36:33    Pod deleted  fight-deploy-6789c78f4-lw2x6         image=busybox:1.37
+        23:36:34    Pod deleted  fight-deploy-6789c78f4-85g49         image=busybox:1.37
+        23:41:29  MODIFIED  uid 572ead1a  value=busybox:1.37  owners: f4390273 b9433586
+        23:41:29    Pod created  fight-deploy-6789c78f4-b599z         image=busybox:1.37
+        23:41:30    Pod created  fight-deploy-6789c78f4-tsw6m         image=busybox:1.37
+        23:41:33    Pod deleted  fight-deploy-577869f799-bj9wp        image=busybox:1.36
+        23:41:34    Pod deleted  fight-deploy-577869f799-5qt2w        image=busybox:1.36
+        23:46:29  MODIFIED  uid 572ead1a  value=busybox:1.36  owners: f4390273 b9433586
+        23:46:29  MODIFIED  uid 572ead1a  value=busybox:1.37  owners: f4390273 b9433586
+        23:48:19  ---- link restored ----
+        23:48:55  MODIFIED  uid 572ead1a  value=busybox:1.37  owners: b9433586
+  edge-w1-3  -> FIGHT: back to the old value 2 time(s) after the new one landed; old-image Pods created after the new value landed: 4
+        23:36:14  ADDED     uid 40a3fd75  value=busybox:1.36  owners: f4390273
+        23:36:14    Pod created  fight-deploy-577869f799-hbwct        image=busybox:1.36
+        23:36:14    Pod created  fight-deploy-577869f799-nv6mw        image=busybox:1.36
+        23:36:19  MODIFIED  uid 40a3fd75  value=busybox:1.37  owners: f4390273 b9433586
+        23:36:19    Pod created  fight-deploy-6789c78f4-xt2mh         image=busybox:1.37
+        23:36:19  ---- link cut ----
+        23:36:20    Pod created  fight-deploy-6789c78f4-td65k         image=busybox:1.37
+        23:36:22    Pod deleted  fight-deploy-577869f799-hbwct        image=busybox:1.36
+        23:36:23    Pod deleted  fight-deploy-577869f799-nv6mw        image=busybox:1.36
+        23:37:19  MODIFIED  uid 40a3fd75  value=busybox:1.36  owners: f4390273 b9433586
+        23:37:19    Pod created  fight-deploy-577869f799-mxnsd        image=busybox:1.36
+        23:37:20    Pod created  fight-deploy-577869f799-hkbsl        image=busybox:1.36
+        23:37:23    Pod deleted  fight-deploy-6789c78f4-td65k         image=busybox:1.37
+        23:37:24    Pod deleted  fight-deploy-6789c78f4-xt2mh         image=busybox:1.37
+        23:42:19  MODIFIED  uid 40a3fd75  value=busybox:1.37  owners: f4390273 b9433586
+        23:42:19    Pod created  fight-deploy-6789c78f4-fpqjz         image=busybox:1.37
+        23:42:20    Pod created  fight-deploy-6789c78f4-gzc4r         image=busybox:1.37
+        23:42:23    Pod deleted  fight-deploy-577869f799-hkbsl        image=busybox:1.36
+        23:42:24    Pod deleted  fight-deploy-577869f799-mxnsd        image=busybox:1.36
+        23:47:19  MODIFIED  uid 40a3fd75  value=busybox:1.36  owners: f4390273 b9433586
+        23:47:19    Pod created  fight-deploy-577869f799-q7s9q        image=busybox:1.36
+        23:47:20    Pod created  fight-deploy-577869f799-bw98q        image=busybox:1.36
+        23:47:23    Pod deleted  fight-deploy-6789c78f4-gzc4r         image=busybox:1.37
+        23:47:24    Pod deleted  fight-deploy-6789c78f4-fpqjz         image=busybox:1.37
+        23:48:20  ---- link restored ----
+        23:49:11  MODIFIED  uid 40a3fd75  value=busybox:1.37  owners: f4390273 b9433586
+        23:49:11  MODIFIED  uid 40a3fd75  value=busybox:1.37  owners: b9433586
+        23:49:11    Pod created  fight-deploy-6789c78f4-d5cgb         image=busybox:1.37
+        23:49:12    Pod created  fight-deploy-6789c78f4-l8hwz         image=busybox:1.37
+        23:49:15    Pod deleted  fight-deploy-577869f799-bw98q        image=busybox:1.36
+        23:49:16    Pod deleted  fight-deploy-577869f799-q7s9q        image=busybox:1.36
+round 3
+         23:51:21  OLD on every edge
+         23:51:24  recreated on the WDS: delete -f old.yaml, apply -f new.yaml
+         23:51:26  CUT edge-w1-1 on its first landing (MODIFIED, uid 21d2de20)
+         23:51:26  CUT edge-w1-2 on its first landing (MODIFIED, uid 6e86ab2e)
+         23:51:26  CUT edge-w1-3 on its first landing (MODIFIED, uid 4b3348a5)
+         00:03:26  RECONNECT edge-w1-1
+         00:03:26  RECONNECT edge-w1-2
+         00:03:27  RECONNECT edge-w1-3
+  edge-w1-1  -> FIGHT: back to the old value 3 time(s) after the new one landed; old-image Pods created after the new value landed: 2
+        23:51:21  ADDED     uid 21d2de20  value=busybox:1.36  owners: 33ce27b0
+        23:51:21    Pod created  fight-deploy-577869f799-hwp4p        image=busybox:1.36
+        23:51:21    Pod created  fight-deploy-577869f799-zvbnp        image=busybox:1.36
+        23:51:25  MODIFIED  uid 21d2de20  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        23:51:26    Pod created  fight-deploy-6789c78f4-4vhsr         image=busybox:1.37
+        23:51:26  ---- link cut ----
+        23:51:26    Pod created  fight-deploy-6789c78f4-n6p8n         image=busybox:1.37
+        23:51:29  MODIFIED  uid 21d2de20  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        23:51:29  MODIFIED  uid 21d2de20  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        23:51:30    Pod deleted  fight-deploy-577869f799-zvbnp        image=busybox:1.36
+        23:51:30    Pod deleted  fight-deploy-577869f799-hwp4p        image=busybox:1.36
+        23:56:29  MODIFIED  uid 21d2de20  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        23:56:29  MODIFIED  uid 21d2de20  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        00:01:29  MODIFIED  uid 21d2de20  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        00:01:29    Pod created  fight-deploy-577869f799-tq4xt        image=busybox:1.36
+        00:01:29    Pod created  fight-deploy-577869f799-kcwkj        image=busybox:1.36
+        00:01:33    Pod deleted  fight-deploy-6789c78f4-4vhsr         image=busybox:1.37
+        00:01:33    Pod deleted  fight-deploy-6789c78f4-n6p8n         image=busybox:1.37
+        00:03:26  ---- link restored ----
+        00:03:26  MODIFIED  uid 21d2de20  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        00:03:26  MODIFIED  uid 21d2de20  value=busybox:1.37  owners: 0e2b7eca
+        00:03:26    Pod created  fight-deploy-6789c78f4-q4pw7         image=busybox:1.37
+        00:03:27    Pod created  fight-deploy-6789c78f4-bj8ck         image=busybox:1.37
+        00:03:30    Pod deleted  fight-deploy-577869f799-tq4xt        image=busybox:1.36
+        00:03:30    Pod deleted  fight-deploy-577869f799-kcwkj        image=busybox:1.36
+  edge-w1-2  -> FIGHT: back to the old value 3 time(s) after the new one landed
+        23:51:21  ADDED     uid 6e86ab2e  value=busybox:1.36  owners: 33ce27b0
+        23:51:21    Pod created  fight-deploy-577869f799-bhbn5        image=busybox:1.36
+        23:51:21    Pod created  fight-deploy-577869f799-k4mjb        image=busybox:1.36
+        23:51:26  MODIFIED  uid 6e86ab2e  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        23:51:26    Pod created  fight-deploy-6789c78f4-kd2sj         image=busybox:1.37
+        23:51:26  ---- link cut ----
+        23:51:26    Pod created  fight-deploy-6789c78f4-55thv         image=busybox:1.37
+        23:51:29  MODIFIED  uid 6e86ab2e  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        23:51:29  MODIFIED  uid 6e86ab2e  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        23:51:30    Pod deleted  fight-deploy-577869f799-k4mjb        image=busybox:1.36
+        23:51:30    Pod deleted  fight-deploy-577869f799-bhbn5        image=busybox:1.36
+        23:56:29  MODIFIED  uid 6e86ab2e  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        23:56:29  MODIFIED  uid 6e86ab2e  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        00:01:29  MODIFIED  uid 6e86ab2e  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        00:01:29  MODIFIED  uid 6e86ab2e  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        00:03:26  ---- link restored ----
+        00:03:50  MODIFIED  uid 6e86ab2e  value=busybox:1.37  owners: 0e2b7eca
+  edge-w1-3  -> FIGHT: back to the old value 3 time(s) after the new one landed
+        23:51:21    Pod created  fight-deploy-577869f799-k54qm        image=busybox:1.36
+        23:51:21    Pod created  fight-deploy-577869f799-zp66r        image=busybox:1.36
+        23:51:21  ADDED     uid 4b3348a5  value=busybox:1.36  owners: 33ce27b0
+        23:51:26  MODIFIED  uid 4b3348a5  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        23:51:26    Pod created  fight-deploy-6789c78f4-rjpjv         image=busybox:1.37
+        23:51:26  ---- link cut ----
+        23:51:27    Pod created  fight-deploy-6789c78f4-2j2tj         image=busybox:1.37
+        23:51:30    Pod deleted  fight-deploy-577869f799-k54qm        image=busybox:1.36
+        23:51:30    Pod deleted  fight-deploy-577869f799-zp66r        image=busybox:1.36
+        23:52:19  MODIFIED  uid 4b3348a5  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        23:52:19  MODIFIED  uid 4b3348a5  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        23:57:19  MODIFIED  uid 4b3348a5  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        23:57:19  MODIFIED  uid 4b3348a5  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        00:02:19  MODIFIED  uid 4b3348a5  value=busybox:1.36  owners: 33ce27b0 0e2b7eca
+        00:02:19  MODIFIED  uid 4b3348a5  value=busybox:1.37  owners: 33ce27b0 0e2b7eca
+        00:03:27  ---- link restored ----
+        00:04:05  MODIFIED  uid 4b3348a5  value=busybox:1.37  owners: 0e2b7eca
+round 4
+         00:06:27  OLD on every edge
+         00:06:29  recreated on the WDS: delete -f old.yaml, apply -f new.yaml
+         00:06:32  CUT edge-w1-1 on its first landing (MODIFIED, uid 4e0968e1)
+         00:06:32  CUT edge-w1-2 on its first landing (MODIFIED, uid 1b7e0a32)
+         00:06:32  CUT edge-w1-3 on its first landing (MODIFIED, uid 1f45bb45)
+         00:18:32  RECONNECT edge-w1-1
+         00:18:32  RECONNECT edge-w1-2
+         00:18:32  RECONNECT edge-w1-3
+  edge-w1-1  -> FIGHT: back to the old value 2 time(s) after the new one landed
+        00:06:27  ADDED     uid 4e0968e1  value=busybox:1.36  owners: f8be187a
+        00:06:27    Pod created  fight-deploy-577869f799-kbdzx        image=busybox:1.36
+        00:06:27    Pod created  fight-deploy-577869f799-vm92m        image=busybox:1.36
+        00:06:32  MODIFIED  uid 4e0968e1  value=busybox:1.37  owners: f8be187a 43042d80
+        00:06:32    Pod created  fight-deploy-6789c78f4-5bskh         image=busybox:1.37
+        00:06:32  ---- link cut ----
+        00:06:32    Pod created  fight-deploy-6789c78f4-dl2m2         image=busybox:1.37
+        00:06:36    Pod deleted  fight-deploy-577869f799-kbdzx        image=busybox:1.36
+        00:06:36    Pod deleted  fight-deploy-577869f799-vm92m        image=busybox:1.36
+        00:11:29  MODIFIED  uid 4e0968e1  value=busybox:1.36  owners: f8be187a 43042d80
+        00:11:29  MODIFIED  uid 4e0968e1  value=busybox:1.37  owners: f8be187a 43042d80
+        00:16:29  MODIFIED  uid 4e0968e1  value=busybox:1.36  owners: f8be187a 43042d80
+        00:16:29  MODIFIED  uid 4e0968e1  value=busybox:1.37  owners: f8be187a 43042d80
+        00:18:32  ---- link restored ----
+        00:18:35  MODIFIED  uid 4e0968e1  value=busybox:1.37  owners: 43042d80
+  edge-w1-2  -> FIGHT: back to the old value 2 time(s) after the new one landed
+        00:06:27    Pod created  fight-deploy-577869f799-8rjhz        image=busybox:1.36
+        00:06:27  ADDED     uid 1b7e0a32  value=busybox:1.36  owners: f8be187a
+        00:06:27    Pod created  fight-deploy-577869f799-pltln        image=busybox:1.36
+        00:06:32  MODIFIED  uid 1b7e0a32  value=busybox:1.37  owners: f8be187a 43042d80
+        00:06:32    Pod created  fight-deploy-6789c78f4-px8w2         image=busybox:1.37
+        00:06:32  ---- link cut ----
+        00:06:32    Pod created  fight-deploy-6789c78f4-w4gs8         image=busybox:1.37
+        00:06:36    Pod deleted  fight-deploy-577869f799-pltln        image=busybox:1.36
+        00:06:36    Pod deleted  fight-deploy-577869f799-8rjhz        image=busybox:1.36
+        00:11:29  MODIFIED  uid 1b7e0a32  value=busybox:1.36  owners: f8be187a 43042d80
+        00:11:29  MODIFIED  uid 1b7e0a32  value=busybox:1.37  owners: f8be187a 43042d80
+        00:16:29  MODIFIED  uid 1b7e0a32  value=busybox:1.36  owners: f8be187a 43042d80
+        00:16:29  MODIFIED  uid 1b7e0a32  value=busybox:1.37  owners: f8be187a 43042d80
+        00:18:32  ---- link restored ----
+        00:19:13  MODIFIED  uid 1b7e0a32  value=busybox:1.37  owners: 43042d80
+  edge-w1-3  -> FIGHT: back to the old value 3 time(s) after the new one landed; old-image Pods created after the new value landed: 2
+        00:06:27    Pod created  fight-deploy-577869f799-mbkzj        image=busybox:1.36
+        00:06:27  ADDED     uid 1f45bb45  value=busybox:1.36  owners: f8be187a
+        00:06:27    Pod created  fight-deploy-577869f799-pn25g        image=busybox:1.36
+        00:06:27    Pod created  fight-deploy-6789c78f4-2j2tj         image=busybox:1.37
+        00:06:27    Pod created  fight-deploy-6789c78f4-rjpjv         image=busybox:1.37
+        00:06:27    Pod deleted  fight-deploy-6789c78f4-2j2tj         image=busybox:1.37
+        00:06:27    Pod deleted  fight-deploy-6789c78f4-rjpjv         image=busybox:1.37
+        00:06:27  MODIFIED  uid 1f45bb45  value=busybox:1.36  owners: f8be187a
+        00:06:32  MODIFIED  uid 1f45bb45  value=busybox:1.37  owners: f8be187a 43042d80
+        00:06:32    Pod created  fight-deploy-6789c78f4-zqrhf         image=busybox:1.37
+        00:06:32  ---- link cut ----
+        00:06:33    Pod created  fight-deploy-6789c78f4-p9bgp         image=busybox:1.37
+        00:06:36    Pod deleted  fight-deploy-577869f799-pn25g        image=busybox:1.36
+        00:06:36    Pod deleted  fight-deploy-577869f799-mbkzj        image=busybox:1.36
+        00:07:19  MODIFIED  uid 1f45bb45  value=busybox:1.36  owners: f8be187a 43042d80
+        00:07:19  MODIFIED  uid 1f45bb45  value=busybox:1.37  owners: f8be187a 43042d80
+        00:12:19  MODIFIED  uid 1f45bb45  value=busybox:1.36  owners: f8be187a 43042d80
+        00:12:19  MODIFIED  uid 1f45bb45  value=busybox:1.37  owners: f8be187a 43042d80
+        00:17:19  MODIFIED  uid 1f45bb45  value=busybox:1.36  owners: f8be187a 43042d80
+        00:17:19    Pod created  fight-deploy-577869f799-sgz4x        image=busybox:1.36
+        00:17:20    Pod created  fight-deploy-577869f799-ptq8v        image=busybox:1.36
+        00:17:23    Pod deleted  fight-deploy-6789c78f4-p9bgp         image=busybox:1.37
+        00:17:23    Pod deleted  fight-deploy-6789c78f4-zqrhf         image=busybox:1.37
+        00:18:32  ---- link restored ----
+        00:18:45  MODIFIED  uid 1f45bb45  value=busybox:1.37  owners: f8be187a 43042d80
+        00:18:45    Pod created  fight-deploy-6789c78f4-26zbh         image=busybox:1.37
+        00:18:45  MODIFIED  uid 1f45bb45  value=busybox:1.37  owners: 43042d80
+        00:18:46    Pod created  fight-deploy-6789c78f4-bfxk4         image=busybox:1.37
+        00:18:49    Pod deleted  fight-deploy-577869f799-ptq8v        image=busybox:1.36
+        00:18:49    Pod deleted  fight-deploy-577869f799-sgz4x        image=busybox:1.36
+round 5
+         00:21:34  OLD on every edge
+         00:21:36  recreated on the WDS: delete -f old.yaml, apply -f new.yaml
+         00:21:38  CUT edge-w1-1 on its first landing (MODIFIED, uid 8fd7d70f)
+         00:21:38  CUT edge-w1-2 on its first landing (MODIFIED, uid db836a21)
+         00:21:39  CUT edge-w1-3 on its first landing (MODIFIED, uid d9198def)
+         00:33:39  RECONNECT edge-w1-1
+         00:33:39  RECONNECT edge-w1-2
+         00:33:39  RECONNECT edge-w1-3
+  edge-w1-1  -> FIGHT: back to the old value 2 time(s) after the new one landed
+        00:21:34    Pod created  fight-deploy-577869f799-c8ptm        image=busybox:1.36
+        00:21:34    Pod created  fight-deploy-577869f799-m6w9z        image=busybox:1.36
+        00:21:34  ADDED     uid 8fd7d70f  value=busybox:1.36  owners: 116d46f7
+        00:21:38  MODIFIED  uid 8fd7d70f  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:21:38    Pod created  fight-deploy-6789c78f4-nfg7f         image=busybox:1.37
+        00:21:38  ---- link cut ----
+        00:21:39    Pod created  fight-deploy-6789c78f4-hjtr4         image=busybox:1.37
+        00:21:42    Pod deleted  fight-deploy-577869f799-c8ptm        image=busybox:1.36
+        00:21:43    Pod deleted  fight-deploy-577869f799-m6w9z        image=busybox:1.36
+        00:26:29  MODIFIED  uid 8fd7d70f  value=busybox:1.36  owners: 116d46f7 e103a1d5
+        00:26:29  MODIFIED  uid 8fd7d70f  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:31:29  MODIFIED  uid 8fd7d70f  value=busybox:1.36  owners: 116d46f7 e103a1d5
+        00:31:29  MODIFIED  uid 8fd7d70f  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:33:39  ---- link restored ----
+        00:33:42  MODIFIED  uid 8fd7d70f  value=busybox:1.37  owners: e103a1d5
+  edge-w1-2  -> FIGHT: back to the old value 2 time(s) after the new one landed
+        00:21:34  ADDED     uid db836a21  value=busybox:1.36  owners: 116d46f7
+        00:21:34    Pod created  fight-deploy-577869f799-ptrz9        image=busybox:1.36
+        00:21:34    Pod created  fight-deploy-577869f799-rp2k8        image=busybox:1.36
+        00:21:38  MODIFIED  uid db836a21  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:21:38    Pod created  fight-deploy-6789c78f4-988jc         image=busybox:1.37
+        00:21:38  ---- link cut ----
+        00:21:39    Pod created  fight-deploy-6789c78f4-5254b         image=busybox:1.37
+        00:21:42    Pod deleted  fight-deploy-577869f799-rp2k8        image=busybox:1.36
+        00:21:43    Pod deleted  fight-deploy-577869f799-ptrz9        image=busybox:1.36
+        00:26:29  MODIFIED  uid db836a21  value=busybox:1.36  owners: 116d46f7 e103a1d5
+        00:26:29  MODIFIED  uid db836a21  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:31:29  MODIFIED  uid db836a21  value=busybox:1.36  owners: 116d46f7 e103a1d5
+        00:31:29  MODIFIED  uid db836a21  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:33:39  ---- link restored ----
+        00:34:23  MODIFIED  uid db836a21  value=busybox:1.37  owners: e103a1d5
+  edge-w1-3  -> FIGHT: back to the old value 2 time(s) after the new one landed; old-image Pods created after the new value landed: 2
+        00:21:34  ADDED     uid d9198def  value=busybox:1.36  owners: 116d46f7
+        00:21:34    Pod created  fight-deploy-577869f799-t5gbv        image=busybox:1.36
+        00:21:34    Pod created  fight-deploy-577869f799-x6fnq        image=busybox:1.36
+        00:21:39  MODIFIED  uid d9198def  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:21:39    Pod created  fight-deploy-6789c78f4-n69w9         image=busybox:1.37
+        00:21:39  ---- link cut ----
+        00:21:40    Pod created  fight-deploy-6789c78f4-hdvdj         image=busybox:1.37
+        00:21:43    Pod deleted  fight-deploy-577869f799-t5gbv        image=busybox:1.36
+        00:21:43    Pod deleted  fight-deploy-577869f799-x6fnq        image=busybox:1.36
+        00:22:19  MODIFIED  uid d9198def  value=busybox:1.36  owners: 116d46f7 e103a1d5
+        00:22:19  MODIFIED  uid d9198def  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:27:19  MODIFIED  uid d9198def  value=busybox:1.36  owners: 116d46f7 e103a1d5
+        00:27:19    Pod created  fight-deploy-577869f799-j6xbc        image=busybox:1.36
+        00:27:20    Pod created  fight-deploy-577869f799-w42nm        image=busybox:1.36
+        00:27:23    Pod deleted  fight-deploy-6789c78f4-hdvdj         image=busybox:1.37
+        00:27:23    Pod deleted  fight-deploy-6789c78f4-n69w9         image=busybox:1.37
+        00:32:19  MODIFIED  uid d9198def  value=busybox:1.37  owners: 116d46f7 e103a1d5
+        00:32:19    Pod created  fight-deploy-6789c78f4-n9h5r         image=busybox:1.37
+        00:32:20    Pod created  fight-deploy-6789c78f4-5dk76         image=busybox:1.37
+        00:32:23    Pod deleted  fight-deploy-577869f799-j6xbc        image=busybox:1.36
+        00:32:23    Pod deleted  fight-deploy-577869f799-w42nm        image=busybox:1.36
+        00:33:39  ---- link restored ----
+        00:34:22  MODIFIED  uid d9198def  value=busybox:1.37  owners: e103a1d5
+done 00:36:37
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/recreate_disconnect_fight_repro$

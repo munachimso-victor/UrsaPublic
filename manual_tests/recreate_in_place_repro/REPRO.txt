@@ -1,0 +1,184 @@
+Manual repro: a recreate on the WDS (delete, then create) is delivered to the edges as an in-place update
+=====================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/recreate_in_place_repro/
+
+Repro shape:
+  Phase A — control, plain Kubernetes (a separate Kind cluster, no KubeStellar involved):
+    create the StatefulSet, then recreate it twice, once with a fast delete + apply and once with replace --force
+    -> a new object (new UID, new creationTimestamp, generation 1) every time: the two methods are the same thing.
+  Phase B — the same recreate on the WDS, delivered by KubeStellar to 1, 2 or 3 edges:
+    the WDS gets a new object every time, but the edges often keep the OLD object (no DELETED event,
+    same UID) and only update it in place.
+  It is a race (whether the old delivery is removed before the new one takes over the edge object), so
+  Phase B runs as a loop: 10 rounds per run, with a watch on every edge, for four objects (StatefulSet,
+  ConfigMap, RoleBinding with a mutable and with an immutable change), three edge counts and both methods.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  recreate_test.sh      (Phase B: recreate OLD -> NEW on the WDS, per round, edge and object the watch events and verdict)
+  sts/, cm/, rb_label/, rb_roleref/   (old.yaml, new.yaml, field.txt, policy_edge1/12/123.yaml)
+  sample_log.txt              (our terminal log: Phase A and all 24 runs of Phase B)
+  kubestellar-snapshot.tar.gz (snapshot taken after the runs; its controller logs cover every round)
+
+
+Step 1 — Install host prerequisites
+------------------------------------
+  cd /path/to/manual_tests/recreate_in_place_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+  # check: the three edges are registered and available, and carry the name labels the BindingPolicy selects on
+  kubectl --context its1 get managedclusters -L name
+
+  SUCCESS: edge-1, edge-2, edge-3 with HUB ACCEPTED=true, JOINED=True, AVAILABLE=True, NAME=edge-1/2/3.
+
+
+Step 3 — Phase A: the control, a recreate on a plain cluster (no KubeStellar)
+------------------------------------------------------------------------------
+  On a plain Kubernetes cluster, a fast delete + apply and a replace --force are the same thing: both give a new
+  object (new UID, new creationTimestamp, generation 1). We show this with the StatefulSet used in Phase B, on a
+  separate Kind cluster that KubeStellar does not manage.
+
+  export KUBECONFIG=~/.kube/kubeflex
+  kind create cluster --name control --kubeconfig ~/.kube/kubeflex
+  kubectl config rename-context kind-control control
+  kubectl --context control create namespace recreate
+
+  # create OLD
+  kubectl --context control -n recreate apply -f sts/old.yaml
+  kubectl --context control -n recreate get statefulset recreate-sts \
+    -o jsonpath='uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation} value={.spec.template.spec.containers[0].env[0].value}{"\n"}'
+  # recreate as NEW with a fast delete + apply
+  kubectl --context control -n recreate delete -f sts/old.yaml --cascade=foreground --wait=true
+  kubectl --context control -n recreate apply -f sts/new.yaml
+  kubectl --context control -n recreate get statefulset recreate-sts \
+    -o jsonpath='uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation} value={.spec.template.spec.containers[0].env[0].value}{"\n"}'
+  # recreate as OLD again with replace --force
+  kubectl --context control -n recreate replace --force -f sts/old.yaml
+  kubectl --context control -n recreate get statefulset recreate-sts \
+    -o jsonpath='uid={.metadata.uid} created={.metadata.creationTimestamp} generation={.metadata.generation} value={.spec.template.spec.containers[0].env[0].value}{"\n"}'
+  # remove
+  kubectl --context control -n recreate delete -f sts/old.yaml
+
+  CONTROL: three different UIDs and creationTimestamps, generation 1 each time, and value one, two, one. A recreate
+  is a new object, whichever of the two methods is used.
+  Our run:
+    uid=71fa32a3-ced0-4842-848d-62fdc6cc680e created=2026-11-26T00:09:49Z generation=1 value=one
+    uid=9079d1ee-bcca-46c9-95f1-f32b7ee3483b created=2026-11-26T00:10:32Z generation=1 value=two
+    uid=758a1028-a8b0-4001-ab78-7773aa438b2f created=2026-11-26T00:11:15Z generation=1 value=one
+
+  kubectl --context control delete namespace recreate
+
+
+Step 4 — Phase B: the same recreate through KubeStellar (the bug)
+-----------------------------------------------------------------
+  recreate_test.sh takes the method, a BindingPolicy and the two versions of the object:
+
+    ./recreate_test.sh delete+create|replace POLICY.yaml OLD.yaml NEW.yaml [ROUNDS]     (default 10)
+
+  The edges are the ones the policy selects; the policy is applied at the start and deleted at the end. The object
+  goes into namespace recreate. If the folder has a field.txt, the value of that field is shown in the events.
+
+  Four sets, each with one policy per edge count (edge-1 / edge-1,2 / edge-1,2,3):
+    sts/         a StatefulSet, env VALUE one -> two                 (mutable change)
+    cm/          a ConfigMap, data VALUE one -> two                  (mutable change)
+    rb_label/    a RoleBinding, label value one -> two               (mutable change)
+    rb_roleref/  a RoleBinding, roleRef role-one -> role-two         (immutable change)
+
+  chmod +x recreate_test.sh
+  for S in sts cm rb_label rb_roleref; do
+    for P in policy_edge1 policy_edge12 policy_edge123; do
+      ./recreate_test.sh delete+create $S/$P.yaml $S/old.yaml $S/new.yaml
+      ./recreate_test.sh replace       $S/$P.yaml $S/old.yaml $S/new.yaml
+    done
+  done
+
+  (optional: to keep a copy of the output, add  2>&1 | tee recreate.log  after the final "done")
+
+  (24 runs; about 50 s per round, so about 4 h at 10 rounds. Any single line can be run on its own.)
+
+  Each round: create OLD on the WDS and wait until every edge has it; start a watch on the object on every edge;
+  recreate it on the WDS with NEW; wait 45 s; stop the watches and print, per edge, the verdict and the events;
+  delete it and wait until the edges are empty.
+
+  Our results from all 24 runs are in sample_log.txt; the summary table is at the end of this step.
+
+  Every edge object is owned by the delivery it came from, and the delivery is named after the WDS object's UID.
+  The events therefore show, as WDS UIDs, which WDS object the edge object belongs to at each moment.
+
+  A round from our run (sts, 2 edges, delete+create, round 1) in which both edges got a wrong outcome, each a
+  different one:
+
+    round 1
+             11:59:18  OLD statefulset.apps/recreate-sts: WDS b3b53dc7, edges: edge-1=5962f166 edge-2=ab2ba1d3
+             11:59:20  recreate on the WDS: delete -f OLD --cascade=foreground --wait=true ; apply -f NEW
+             11:59:21  NEW statefulset.apps/recreate-sts: WDS b3b53dc7 -> b681ea14
+      edge-1  statefulset.apps/recreate-sts  -> IN PLACE
+            ADDED     uid 5962f166  .spec.template.spec.containers[0].env[0].value=one  owners: b3b53dc7
+            MODIFIED  uid 5962f166  .spec.template.spec.containers[0].env[0].value=two  owners: b3b53dc7 b681ea14
+            MODIFIED  uid 5962f166  .spec.template.spec.containers[0].env[0].value=two  owners: b681ea14
+      edge-2  statefulset.apps/recreate-sts  -> PAST LIFE
+            ADDED     uid ab2ba1d3  .spec.template.spec.containers[0].env[0].value=one  owners: b3b53dc7
+            MODIFIED  uid ab2ba1d3  .spec.template.spec.containers[0].env[0].value=two  owners: b3b53dc7 b681ea14
+            DELETED   uid ab2ba1d3  .spec.template.spec.containers[0].env[0].value=two  owners: b3b53dc7 b681ea14
+            ADDED     uid 310cdf73  .spec.template.spec.containers[0].env[0].value=two  owners: b681ea14
+
+  The WDS object changed from b3b53dc7 to b681ea14. On edge-1 the old object was taken over by the new WDS object
+  and never deleted (update). On edge-2 the old object first ran the new spec and was only then deleted and created
+  again (update then delete). Neither edge did what Phase A shows: delete, then create.
+
+  Verdict per edge:
+    IN PLACE   update (create -> update -> update): no DELETED; the new WDS object takes over the old edge object,
+               which is kept (same UID)
+    PAST LIFE  update then delete (create -> update -> delete -> create): the new WDS object takes over the old
+               edge object first; DELETED + ADDED come later
+    RECREATED  delete then create (create -> delete -> create): the old edge object is DELETED while only the old
+               WDS object owns it, and a new one is ADDED (correct: what Phase A shows)
+
+  BUG: the edges are updated in place (or past life) instead of recreated. The TALLY line at the end of each run
+  counts the outcomes. Our tallies from sample_log.txt (an idle setup), as update / update then delete / delete then
+  create, out of 10, 20 and 30 edge results:
+
+    set          method          1 edge      2 edges      3 edges
+    sts          delete+create   0 / 3 / 7   18 / 2 / 0   30 / 0 / 0
+                 replace         0 / 2 / 8   18 / 1 / 1   30 / 0 / 0
+    cm           delete+create   1 / 6 / 3   17 / 1 / 2   30 / 0 / 0
+                 replace         0 / 6 / 4   17 / 2 / 1   30 / 0 / 0
+    rb_label     delete+create   0 / 5 / 5   20 / 0 / 0   30 / 0 / 0
+                 replace         1 / 4 / 5   16 / 3 / 1   30 / 0 / 0
+    rb_roleref   delete+create   0 / 0 / 10  0 / 0 / 20   0 / 0 / 30
+                 replace         0 / 0 / 10  0 / 0 / 20   0 / 0 / 30
+
+  Only the immutable change (rb_roleref) guaranteed the recreate: the update is refused by the edge's API server,
+  so the new delivery cannot take the object over, the old delivery's delete removes it, and the new one creates it.
+  For mutable changes, as the number of edges increases, the outcome moves away from the expected delete and create,
+  towards a pure update that never deletes the object. delete+create and replace behave the same, as Phase A says.
+
+
+Snapshot (after the runs; the controller and transport logs cover every round):
+
+  export KUBECONFIG=~/.kube/kubeflex
+  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex -V -Y -L
+
+
+Step 5 — Clean up
+-----------------
+  (recreate_test.sh deletes its policy at the end of every run)
+  kubectl --context wds1 delete namespace recreate

@@ -1,0 +1,24 @@
+# NEW: a simple working StatefulSet, env VALUE=two
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: recreate-sts
+spec:
+  replicas: 2
+  serviceName: recreate-sts
+  selector:
+    matchLabels:
+      app: recreate-sts
+  template:
+    metadata:
+      labels:
+        app: recreate-sts
+    spec:
+      terminationGracePeriodSeconds: 1
+      containers:
+      - name: app
+        image: busybox:1.36
+        command: ["sh", "-c", "sleep 3600"]
+        env:
+        - name: VALUE
+          value: "two"
