@@ -1,0 +1,12 @@
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: webhook-on-hub
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-1
+  downsync:
+  - objectSelectors:
+    - matchLabels:
+        app.kubernetes.io/managed-by: ursa-testing

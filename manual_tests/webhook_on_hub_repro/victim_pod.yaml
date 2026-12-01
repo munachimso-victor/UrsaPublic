@@ -1,0 +1,13 @@
+# An ordinary Pod the webhook covers (Ursa's seed object ursa-webhook-victim-add).
+apiVersion: v1
+kind: Pod
+metadata:
+  name: ursa-webhook-victim-add
+  namespace: ursa-webhook-namespace
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+    ursa-workload: webhook-victim
+spec:
+  containers:
+  - name: app
+    image: registry.k8s.io/pause:3.9

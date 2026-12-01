@@ -1,0 +1,98 @@
+Manual repro: a MutatingWebhookConfiguration created on the WDS for downsync is enforced by the WDS itself,
+which then rejects the objects it covers
+================================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/webhook_on_hub_repro/
+
+Repro shape:
+  Ursa's webhook seed objects (a namespace, a TLS Secret with a fixed self-signed test certificate, the agnhost webhook
+  backend + Service, and a MutatingWebhookConfiguration, failurePolicy Fail, timeout 5 s) are created on the WDS and
+  bound to edge-1. The backend runs on edge-1; on the WDS its Deployment stays 0/1 (the WDS runs no Pods). The WDS's
+  API server enforces the webhook on itself: an ordinary Pod the webhook covers is rejected on the WDS ("failed calling
+  webhook ... context deadline exceeded"), so it is never downsynced. On edge-1 the same webhook admits the same Pod
+  and adds its label added-label=yes.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log), kubestellar-snapshot-webhook.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  webhook_seed.yaml     (Ursa's seed objects: Namespace, TLS Secret, Deployment + Service ursa-webhook-server/ursa-webhook,
+                         MutatingWebhookConfiguration ursa-add-label-webhook)
+  webhook_policy.yaml   (BindingPolicy webhook-on-hub: app.kubernetes.io/managed-by=ursa-testing -> edge-1)
+  victim_pod.yaml       (Pod ursa-webhook-victim-add: the webhook covers it and admits it)
+
+
+Step 1 — Install host prerequisites
+-----------------------------------
+
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+  kubectl --context its1 get managedclusters -L name
+
+
+Step 3 — Create the webhook and its backend on the WDS, bound to edge-1
+-----------------------------------------------------------------------
+
+  kubectl --context wds1 apply -f webhook_seed.yaml
+  kubectl --context wds1 apply -f webhook_policy.yaml
+
+  # the backend runs on edge-1 and the webhook configuration is delivered there ...
+  kubectl --context edge-1 wait --for=create -n ursa-webhook-namespace deploy/ursa-webhook-server --timeout=120s
+  kubectl --context edge-1 -n ursa-webhook-namespace rollout status deploy/ursa-webhook-server --timeout=300s
+  kubectl --context edge-1 wait --for=create mutatingwebhookconfiguration/ursa-add-label-webhook --timeout=120s
+  kubectl --context edge-1 -n ursa-webhook-namespace get deploy,pods
+  # ... while on the WDS the same Deployment never gets a Pod
+  kubectl --context wds1 -n ursa-webhook-namespace get deploy,pods
+
+  The backend runs on edge-1 (1/1) and the webhook configuration is delivered there; on the WDS the Deployment stays 0/1.
+
+
+Step 4 — Create an ordinary Pod the webhook covers, on the WDS
+--------------------------------------------------------------
+
+  date +%T; kubectl --context wds1 apply -f victim_pod.yaml; date +%T
+  kubectl --context wds1 -n ursa-webhook-namespace get pods
+
+  The WDS calls the webhook, waits the 5 s timeout and rejects the Pod: "failed calling webhook "add-label.ursa.test"
+  ... context deadline exceeded"; no Pod on the WDS.
+
+
+Step 5 — The same webhook works on edge-1
+-----------------------------------------
+
+  kubectl --context edge-1 apply -f victim_pod.yaml
+  kubectl --context edge-1 -n ursa-webhook-namespace get pod ursa-webhook-victim-add -L added-label
+  kubectl --context edge-1 delete -f victim_pod.yaml
+
+  The same Pod, created directly on edge-1, is admitted, and the webhook adds its label added-label=yes.
+
+
+Step 6 — What KubeStellar downsyncs: no Pod
+-------------------------------------------
+
+  kubectl --context wds1 get bindings.control.kubestellar.io webhook-on-hub \
+    -o jsonpath='{range .spec.workload.clusterScope[*]}Binding workload: {.resource} {.name}{"\n"}{end}{range .spec.workload.namespaceScope[*]}Binding workload: {.resource} {.namespace}/{.name}{"\n"}{end}'
+
+  The Binding holds the webhook, its backend, Secret, Service and namespace, but no Pod.
+
+
+Step 7 — Clean up
+-----------------
+
+  kubectl --context wds1 delete -f webhook_policy.yaml
+  kubectl --context wds1 delete -f webhook_seed.yaml
