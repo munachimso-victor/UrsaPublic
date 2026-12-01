@@ -1,0 +1,213 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+kubectl --context its1 get managedclusters -L name
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager created
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding created
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE    NAME
+edge-3   true           https://edge-3-control-plane:6443   True     True        106m   edge-3
+edge-1   true           https://edge-1-control-plane:6443   True     True        107m   edge-1
+edge-2   true           https://edge-2-control-plane:6443   True     True        107m   edge-2
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context wds1 version | tail -1
+kubectl --context wds1 apply -f dra_seed.yaml
+Warning: version difference between client (1.37) and server (1.29) exceeds the supported minor version skew of +/-1
+Server Version: v1.29.9
+namespace/dra-shed created
+[resource mapping not found for name: "dra-shed-class" namespace: "" from "dra_seed.yaml": no matches for kind "DeviceClass" in version "resource.k8s.io/v1"
+ensure CRDs are installed first, resource mapping not found for name: "dra-shed-claim" namespace: "dra-shed" from "dra_seed.yaml": no matches for kind "ResourceClaim" in version "resource.k8s.io/v1"
+ensure CRDs are installed first, resource mapping not found for name: "dra-shed-claim-template" namespace: "dra-shed" from "dra_seed.yaml": no matches for kind "ResourceClaimTemplate" in version "resource.k8s.io/v1"
+ensure CRDs are installed first]
+Error from server (BadRequest): error when creating "dra_seed.yaml": Pod in version "v1" cannot be handled as a Pod: strict decoding error: unknown field "spec.resourceClaims[0].resourceClaimName"
+Error from server (BadRequest): error when creating "dra_seed.yaml": Deployment in version "v1" cannot be handled as a Deployment: strict decoding error: unknown field "spec.template.spec.resourceClaims[0].resourceClaimTemplateName"
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context kind-kubeflex -n wds1-system set image deployment/kube-apiserver \
+  kube-apiserver=registry.k8s.io/kube-apiserver:v1.36.1
+kubectl --context kind-kubeflex -n wds1-system set image deployment/kube-controller-manager \
+  kube-controller-manager=registry.k8s.io/kube-controller-manager:v1.36.1
+kubectl --context kind-kubeflex -n its1-system set image statefulset/vcluster vcluster=rancher/k3s:v1.36.1-k3s1
+deployment.apps/kube-apiserver image updated
+deployment.apps/kube-controller-manager image updated
+statefulset.apps/vcluster image updated
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context kind-kubeflex -n wds1-system rollout status deployment/kube-apiserver --timeout=300s
+kubectl --context kind-kubeflex -n wds1-system rollout status deployment/kube-controller-manager --timeout=300s
+kubectl --context kind-kubeflex -n its1-system rollout status statefulset/vcluster --timeout=300s
+Waiting for deployment "kube-apiserver" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "kube-apiserver" rollout to finish: 1 old replicas are pending termination...
+deployment "kube-apiserver" successfully rolled out
+deployment "kube-controller-manager" successfully rolled out
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 1 new pods have been updated...
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ # KubeStellar's controller learns which kinds the WDS serves when it starts: restart it so it sees resource.k8s.io/v1
+kubectl --context kind-kubeflex -n wds1-system rollout restart deployment/kubestellar-controller-manager
+kubectl --context kind-kubeflex -n wds1-system rollout status deployment/kubestellar-controller-manager --timeout=180s
+deployment.apps/kubestellar-controller-manager restarted
+Waiting for deployment "kubestellar-controller-manager" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "kubestellar-controller-manager" rollout to finish: 1 old replicas are pending termination...
+deployment "kubestellar-controller-manager" successfully rolled out
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context wds1 version | tail -1
+kubectl --context wds1 api-resources --api-group=resource.k8s.io
+Server Version: v1.36.1
+NAME                     SHORTNAMES   APIVERSION           NAMESPACED   KIND
+deviceclasses                         resource.k8s.io/v1   false        DeviceClass
+resourceclaims                        resource.k8s.io/v1   true         ResourceClaim
+resourceclaimtemplates                resource.k8s.io/v1   true         ResourceClaimTemplate
+resourceslices                        resource.k8s.io/v1   false        ResourceSlice
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context wds1 apply -f dra_seed.yaml
+namespace/dra-shed unchanged
+deviceclass.resource.k8s.io/dra-shed-class created
+resourceclaim.resource.k8s.io/dra-shed-claim created
+resourceclaimtemplate.resource.k8s.io/dra-shed-claim-template created
+pod/dra-shed-pod created
+deployment.apps/dra-shed-deploy created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ # the WDS now stores the Pod with its claim
+kubectl --context wds1 -n dra-shed get pod dra-shed-pod \
+  -o jsonpath='WDS Pod spec.resourceClaims: {.spec.resourceClaims}{"\n"}'
+
+kubectl --context wds1 apply -f dra_policy.yaml
+WDS Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
+bindingpolicy.control.kubestellar.io/dra-shed-repro created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context edge-1 get deviceclass dra-shed-class
+kubectl --context edge-1 -n dra-shed get resourceclaims,resourceclaimtemplates,deployments,pods
+NAME             AGE
+dra-shed-class   25s
+NAME                                                                             STATE     AGE
+resourceclaim.resource.k8s.io/dra-shed-claim                                     pending   24s
+resourceclaim.resource.k8s.io/dra-shed-deploy-5df4dc6469-k4zfk-gpu-alias-nkwn6   pending   24s
+
+NAME                                                            AGE
+resourceclaimtemplate.resource.k8s.io/dra-shed-claim-template   24s
+
+NAME                              READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/dra-shed-deploy   0/1     1            0           25s
+
+NAME                                   READY   STATUS    RESTARTS   AGE
+pod/dra-shed-deploy-5df4dc6469-k4zfk   0/1     Pending   0          25s
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context edge-1 -n dra-shed get pods -l app=dra-shed-deploy \
+  -o jsonpath='{range .items[*]}edge-1 Deployment Pod spec.resourceClaims: {.spec.resourceClaims}{"\n"}{end}'
+edge-1 Deployment Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimTemplateName":"dra-shed-claim-template"}]
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+  -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="Pod")]}{.metadata.name}{"\n"}{end}')
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+  -o jsonpath='ManifestWork Pod spec.resourceClaims: {.spec.workload.manifests[0].spec.resourceClaims}{"\n"}'
+ManifestWork Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+  -o jsonpath='{range .status.resourceStatus.manifests[*].conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+Work status for edge-1: Applied=False Failed to apply manifest: Pod "dra-shed-pod" is invalid: spec.resourceClaims[0]: Invalid value: {"Name":"gpu-alias","ResourceClaimName":null,"ResourceClaimTemplateName":null}: must specify one of: `resourceClaimName`, `resourceClaimTemplateName`
+Work status for edge-1: Available=False Resource is not available
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+
+# the work agent version running on edge-1 (set by clusteradm when the edge joined)
+kubectl --context edge-1 get klusterlet klusterlet \
+  -o jsonpath='edge-1 work agent image: {.spec.workImagePullSpec}{"\n"}'
+edge-1 work agent image: quay.io/open-cluster-management/work:v0.15.2
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$kubectl --context control apply -f dra_seed.yaml
+kubectl --context control -n dra-shed get pod dra-shed-pod \
+  -o jsonpath='control Pod spec.resourceClaims: {.spec.resourceClaims}{"\n"}'
+namespace/dra-shed created
+deviceclass.resource.k8s.io/dra-shed-class created
+resourceclaim.resource.k8s.io/dra-shed-claim created
+resourceclaimtemplate.resource.k8s.io/dra-shed-claim-template created
+pod/dra-shed-pod created
+deployment.apps/dra-shed-deploy created
+control Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$kubectl --context control delete -f dra_seed.yaml
+namespace "dra-shed" deleted
+deviceclass.resource.k8s.io "dra-shed-class" deleted
+resourceclaim.resource.k8s.io "dra-shed-claim" deleted from dra-shed namespace
+resourceclaimtemplate.resource.k8s.io "dra-shed-claim-template" deleted from dra-shed namespace
+pod "dra-shed-pod" deleted from dra-shed namespace
+deployment.apps "dra-shed-deploy" deleted from dra-shed namespace
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$ bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+  -K ~/.kube/kubeflex -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-11-30_18:14:15
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-hYKM
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex
+Validating contexts(s):
+✔ control *
+✔ edge-1
+✔ edge-2
+✔ edge-3
+✔ its1
+✔ kind-kubeflex
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-m2dnw, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-c9fc66b46-ntfzc namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-jzfmg namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-hYKM/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-hYKM
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/dra_resourceclaim_shed_repro$

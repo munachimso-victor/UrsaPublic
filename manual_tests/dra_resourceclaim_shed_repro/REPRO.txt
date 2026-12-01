@@ -1,0 +1,176 @@
+Manual repro: a Pod that uses a DRA ResourceClaim is never created on the edges
+(the work agent drops spec.resourceClaims[].resourceClaimName)
+================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/dra_resourceclaim_shed_repro/
+
+Repro shape:
+  the steps follow the description. A Namespace, a DeviceClass, a ResourceClaim, a ResourceClaimTemplate, a Pod that uses the claim and a Deployment whose Pod template uses the template (`dra_seed.yaml`) are first created on the default WDS (rejected), then again after moving the WDS and the ITS to Kubernetes 1.36.1, downsynced to `edge-1` (`dra_policy.yaml`); finally the same Pod is created on a plain Kind cluster. No DRA driver is needed: the refusal happens when the Pod is created, before any scheduling.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log), kubestellar-snapshot-dra-pod.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  dra_seed.yaml    (namespace dra-shed; DeviceClass dra-shed-class; ResourceClaim dra-shed-claim; ResourceClaimTemplate
+                    dra-shed-claim-template; Pod dra-shed-pod; Deployment dra-shed-deploy)
+  dra_policy.yaml  (BindingPolicy dra-shed-repro: those six objects -> edge-1)
+
+
+
+Step 1 — Host prereqs
+---------------------
+
+  cd /path/to/manual_tests/dra_resourceclaim_shed_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+  kubectl --context its1 get managedclusters -L name
+
+
+Step 3 — The default WDS cannot hold DRA objects
+------------------------------------------------
+
+  kubectl --context wds1 version | tail -1
+  kubectl --context wds1 apply -f dra_seed.yaml
+
+  Server Version: v1.29.9
+  namespace/dra-shed created
+  resource mapping not found for name: "dra-shed-class" ... no matches for kind "DeviceClass" in version "resource.k8s.io/v1"
+  resource mapping not found for name: "dra-shed-claim" ... no matches for kind "ResourceClaim" in version "resource.k8s.io/v1"
+  ...
+  Error from server (BadRequest): ... Pod in version "v1" cannot be handled as a Pod: strict decoding error: unknown field "spec.resourceClaims[0].resourceClaimName"
+
+
+Step 4 — Move the WDS and the ITS to Kubernetes 1.36.1
+------------------------------------------------------
+
+  # The WDS is two Deployments on the KubeFlex host, the ITS a vcluster StatefulSet; change their images to 1.36.1.
+  kubectl --context kind-kubeflex -n wds1-system set image deployment/kube-apiserver \
+    kube-apiserver=registry.k8s.io/kube-apiserver:v1.36.1
+  kubectl --context kind-kubeflex -n wds1-system set image deployment/kube-controller-manager \
+    kube-controller-manager=registry.k8s.io/kube-controller-manager:v1.36.1
+  kubectl --context kind-kubeflex -n its1-system set image statefulset/vcluster vcluster=rancher/k3s:v1.36.1-k3s1
+
+  kubectl --context kind-kubeflex -n wds1-system rollout status deployment/kube-apiserver --timeout=300s
+  kubectl --context kind-kubeflex -n wds1-system rollout status deployment/kube-controller-manager --timeout=300s
+  kubectl --context kind-kubeflex -n its1-system rollout status statefulset/vcluster --timeout=300s
+
+  # KubeStellar's controller learns which kinds the WDS serves when it starts: restart it so it sees resource.k8s.io/v1
+  kubectl --context kind-kubeflex -n wds1-system rollout restart deployment/kubestellar-controller-manager
+  kubectl --context kind-kubeflex -n wds1-system rollout status deployment/kubestellar-controller-manager --timeout=180s
+
+  # check: the WDS now serves the DRA API
+  kubectl --context wds1 version | tail -1
+  kubectl --context wds1 api-resources --api-group=resource.k8s.io
+
+  Server Version: v1.36.1
+  NAME                     SHORTNAMES   APIVERSION           NAMESPACED   KIND
+  deviceclasses                         resource.k8s.io/v1   false        DeviceClass
+  resourceclaims                        resource.k8s.io/v1   true         ResourceClaim
+  resourceclaimtemplates                resource.k8s.io/v1   true         ResourceClaimTemplate
+  resourceslices                        resource.k8s.io/v1   false        ResourceSlice
+
+
+Step 5 — Create the objects again and downsync them to edge-1
+-------------------------------------------------------------
+
+  kubectl --context wds1 apply -f dra_seed.yaml
+
+  # the WDS now stores the Pod with its claim
+  kubectl --context wds1 -n dra-shed get pod dra-shed-pod \
+    -o jsonpath='WDS Pod spec.resourceClaims: {.spec.resourceClaims}{"\n"}'
+
+  kubectl --context wds1 apply -f dra_policy.yaml
+
+  # wait until the Deployment has reached edge-1 (the delivery takes a few seconds)
+  kubectl --context edge-1 wait --for=create -n dra-shed deployment/dra-shed-deploy --timeout=120s
+
+  WDS Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
+  bindingpolicy.control.kubestellar.io/dra-shed-repro created
+  deployment.apps/dra-shed-deploy condition met
+
+
+Step 6 — On edge-1: the DRA objects and the Deployment's Pod arrive, the bare Pod does not
+------------------------------------------------------------------------------------------
+
+  kubectl --context edge-1 get deviceclass dra-shed-class
+  kubectl --context edge-1 -n dra-shed get resourceclaims,resourceclaimtemplates,deployments,pods
+
+  # the Deployment's Pod on the edge carries its claim
+  kubectl --context edge-1 -n dra-shed get pods -l app=dra-shed-deploy \
+    -o jsonpath='{range .items[*]}edge-1 Deployment Pod spec.resourceClaims: {.spec.resourceClaims}{"\n"}{end}'
+
+  # KubeStellar wraps each object in its own ManifestWork on the ITS, in the namespace named after the edge.
+  # Find the ManifestWork whose (single) wrapped object is a Pod and keep its name.
+  WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+    -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="Pod")]}{.metadata.name}{"\n"}{end}')
+
+  # the bare Pod as KubeStellar shipped it: the claim is still there
+  kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+    -o jsonpath='ManifestWork Pod spec.resourceClaims: {.spec.workload.manifests[0].spec.resourceClaims}{"\n"}'
+
+  # the work agent's report for that object: one line per condition (Applied, Available, ...) with its message
+  kubectl --context its1 -n edge-1 get manifestwork "$WORK" \
+    -o jsonpath='{range .status.resourceStatus.manifests[*].conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+
+  # the work agent version running on edge-1 (set by clusteradm when the edge joined)
+  kubectl --context edge-1 get klusterlet klusterlet \
+    -o jsonpath='edge-1 work agent image: {.spec.workImagePullSpec}{"\n"}'
+
+  NAME             AGE
+  dra-shed-class   20s
+  NAME                                                            ...
+  resourceclaim.resource.k8s.io/dra-shed-claim                    ...
+  resourceclaimtemplate.resource.k8s.io/dra-shed-claim-template   ...
+  deployment.apps/dra-shed-deploy                                 ...
+  pod/dra-shed-deploy-...                                         ...
+  edge-1 Deployment Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimTemplateName":"dra-shed-claim-template"}]
+  ManifestWork Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
+  Work status for edge-1: Applied=False Failed to apply manifest: Pod "dra-shed-pod" is invalid: spec.resourceClaims[0]: Invalid value: {"Name":"gpu-alias","ResourceClaimName":null,"ResourceClaimTemplateName":null}: must specify one of: `resourceClaimName`, `resourceClaimTemplateName`
+  Work status for edge-1: Available=False Resource is not available
+  edge-1 work agent image: quay.io/open-cluster-management/work:v0.15.2
+
+  The Deployment's Pod gets its claim; the bare Pod reaches the edge's work agent with its claim (ManifestWork line) and leaves it without (`ResourceClaimName:null`), so no `dra-shed-pod` exists on `edge-1`.
+
+
+Step 7 — The same Pod on a plain cluster is valid
+-------------------------------------------------
+
+  # a plain cluster, not managed by KubeStellar
+  kind create cluster --name control --kubeconfig ~/.kube/kubeflex
+  kubectl config rename-context kind-control control
+
+  kubectl --context control apply -f dra_seed.yaml
+  kubectl --context control -n dra-shed get pod dra-shed-pod \
+    -o jsonpath='control Pod spec.resourceClaims: {.spec.resourceClaims}{"\n"}'
+  kubectl --context control delete -f dra_seed.yaml
+
+  pod/dra-shed-pod created
+  control Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
+
+
+Step 8 — KubeStellar snapshot
+-----------------------------
+
+  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+    -K ~/.kube/kubeflex -V -Y -L
+
+
+Step 9 — Clean up
+-----------------
+  kubectl --context wds1 delete -f dra_policy.yaml -f dra_seed.yaml
+
