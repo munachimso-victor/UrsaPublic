@@ -93,12 +93,6 @@ Step 5 — The Secret's state on the edge, the Work, and the token in the Manife
   The Work shows `Applied=True` and `Available=False`; the ManifestWork holds the WDS's UID and the keys `ca.crt namespace token`.
 
 
-Step 6 — KubeStellar snapshot
------------------------------
-  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
-    -K ~/.kube/kubeflex -V -Y -L
-
-
-Step 7 — Clean up
+Step 6 — Clean up
 -----------------
   kubectl --context wds1 delete -f sa_token_policy.yaml -f sa_token_seed.yaml

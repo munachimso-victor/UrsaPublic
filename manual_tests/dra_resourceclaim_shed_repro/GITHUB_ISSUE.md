@@ -212,15 +212,6 @@ deployment.apps/dra-shed-deploy created
 control Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
 ```
 
-#### Step 8 — KubeStellar snapshot
-
-```bash
-bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
-  -K ~/.kube/kubeflex -V -Y -L
-```
-
-Our snapshot from this run: `kubestellar-snapshot-dra-pod.tar.gz` in the bundle; the full terminal log of the run: `sample_log.txt`.
-
 Clean up: `kubectl --context wds1 delete -f dra_policy.yaml -f dra_seed.yaml`
 
 ### Expected Behavior
@@ -230,3 +221,5 @@ The Pod is created on the edge exactly as declared on the WDS, with its `resourc
 ### Additional Context
 
 We discovered this bug during our research on testing multi-cluster orchestration systems through differential testing.
+
+KubeStellar snapshot of our run (`kubestellar-snapshot.sh -K ~/.kube/kubeflex -V -Y -L`): `kubestellar-snapshot-dra-pod.tar.gz` in the bundle; the full terminal log of the run: `sample_log.txt`.

@@ -163,14 +163,7 @@ Step 7 — The same Pod on a plain cluster is valid
   control Pod spec.resourceClaims: [{"name":"gpu-alias","resourceClaimName":"dra-shed-claim"}]
 
 
-Step 8 — KubeStellar snapshot
------------------------------
-
-  bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
-    -K ~/.kube/kubeflex -V -Y -L
-
-
-Step 9 — Clean up
+Step 8 — Clean up
 -----------------
   kubectl --context wds1 delete -f dra_policy.yaml -f dra_seed.yaml
 
