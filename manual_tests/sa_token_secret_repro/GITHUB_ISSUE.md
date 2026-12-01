@@ -30,6 +30,10 @@ Self-contained bundle (same layout as the previous issues):
 
 `manual_tests/sa_token_secret_repro/`
 
+Test folder: [sa_token_secret_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/sa_token_secret_repro)
+
+Sample Log: [sa_token_secret_repro Sample log](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/sa_token_secret_repro/sample_log.txt)
+
 Full copy/paste steps: `REPRO.txt` in that folder.
 
 **Repro shape:** a Namespace `sa-token`, a ServiceAccount `tom` and a Secret `tom-token` of type `kubernetes.io/service-account-token` (`sa_token_seed.yaml`) are created on the WDS and downsynced to `edge-1` (`sa_token_policy.yaml`). The commands below never print token values, only the data keys.

@@ -36,6 +36,10 @@ Self-contained bundle (same layout as the previous issues):
 
 `manual_tests/dra_resourceclaim_shed_repro/`
 
+Test folder: [dra_resourceclaim_shed_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/dra_resourceclaim_shed_repro)
+
+Sample Log: [dra_resourceclaim_shed_repro Sample log](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/dra_resourceclaim_shed_repro/sample_log.txt)
+
 Full copy/paste steps: `REPRO.txt` in that folder.
 
 **Repro shape:** the steps follow the description. A Namespace, a DeviceClass, a ResourceClaim, a ResourceClaimTemplate, a Pod that uses the claim and a Deployment whose Pod template uses the template (`dra_seed.yaml`) are first created on the default WDS (rejected), then again after moving the WDS and the ITS to Kubernetes 1.36.1, downsynced to `edge-1` (`dra_policy.yaml`); finally the same Pod is created on a plain Kind cluster. No DRA driver is needed: the refusal happens when the Pod is created, before any scheduling.

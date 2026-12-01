@@ -34,6 +34,10 @@ Self-contained bundle (same layout as the previous issues):
 
 `manual_tests/undelivered_kinds_repro/`
 
+Test folder: [undelivered_kinds_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/undelivered_kinds_repro)
+
+Sample Log: [undelivered_kinds_repro Sample log](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/undelivered_kinds_repro/sample_log.txt)
+
 Full copy/paste steps: `REPRO.txt` in that folder.
 
 **Repro shape:** Ursa's seed objects (`undelivered_seed.yaml`): a Namespace `ursa-namespace-template` and a ConfigMap in it (a control, delivered), and one object of each of the five kinds Ursa found never delivered: an `Endpoints`, an `EndpointSlice`, an `APIService`, a `PriorityLevelConfiguration` and a `FlowSchema`. One BindingPolicy selects all seven objects for `edge-1`, by kind and name (`undelivered_policy.yaml`).

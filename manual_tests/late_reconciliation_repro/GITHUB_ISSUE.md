@@ -30,6 +30,10 @@ Self-contained bundle (same layout as the previous issues):
 
 `manual_tests/late_reconciliation_repro/`
 
+Test folder: [late_reconciliation_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/late_reconciliation_repro)
+
+Sample Log: [late_reconciliation_repro Sample log](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/late_reconciliation_repro/sample_log.txt)
+
 Full copy/paste steps: `REPRO.txt` in that folder.
 
 **Repro shape:** a Namespace `late-revert`, a headless Service and a StatefulSet `web` (2 replicas, `registry.k8s.io/pause:3.10`, default policies) are created on the WDS and downsynced to `edge-1` (`late_seed.yaml`, `late_policy.yaml`). Then the StatefulSet's image on `edge-1` is changed to a tag that does not exist, and we watch the edge.

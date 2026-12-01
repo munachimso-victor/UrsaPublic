@@ -36,6 +36,10 @@ Self-contained bundle (same layout as the previous issues):
 
 `manual_tests/webhook_on_hub_repro/`
 
+Test folder: [webhook_on_hub_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/webhook_on_hub_repro)
+
+Sample Log: [webhook_on_hub_repro Sample log](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/webhook_on_hub_repro/sample_log.txt)
+
 Full copy/paste steps: `REPRO.txt` in that folder.
 
 **Repro shape:** Ursa's webhook seed objects (`webhook_seed.yaml`): a namespace `ursa-webhook-namespace` labelled `ursa-webhook=enabled`, a TLS Secret with a fixed self-signed test certificate, the webhook backend (Kubernetes' own e2e test image, `agnhost webhook`, whose `/add-label` handler adds the label `added-label=yes`) and its Service, and a `MutatingWebhookConfiguration` for Pod `CREATE`/`UPDATE` in that namespace for Pods labelled `ursa-workload=webhook-victim` (`failurePolicy: Fail`, timeout 5 s, the certificate inline as `caBundle`). All carry `app.kubernetes.io/managed-by=ursa-testing` and are bound to `edge-1` (`webhook_policy.yaml`). Then an ordinary Pod the webhook covers (`victim_pod.yaml`) is created.
