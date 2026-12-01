@@ -1,0 +1,103 @@
+Manual repro: late state reconciliation unable to fix broken StatefulSet
+========================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/late_reconciliation_repro/
+
+Repro shape:
+  A Namespace late-revert, a headless Service web and a StatefulSet web (2 replicas, registry.k8s.io/pause:3.10,
+  default OrderedReady + RollingUpdate) are created on the WDS and downsynced to edge-1. On edge-1 the StatefulSet's
+  image is changed to registry.k8s.io/pause:no-such-tag. The StatefulSet controller replaces web-1 with the broken
+  image within seconds. KubeStellar's work agent reverts the template at its next periodic re-apply (189 s later in
+  our run; anywhere from about half a minute to about 5 minutes), but the StatefulSet controller does not replace a
+  Pod that is not Running and Ready (Kubernetes' documented forced-rollback limitation): web-1 stays in
+  ImagePullBackOff on the broken revision for good, readyReplicas 1, while the Work reports Applied=True and
+  Available=True.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log, watch output at the end),
+  kubestellar-snapshot-late-statefulset.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  late_seed.yaml    (Namespace late-revert; headless Service web; StatefulSet web, 2 replicas, pause:3.10)
+  late_policy.yaml  (BindingPolicy late-revert-repro: late-revert + web -> edge-1)
+
+
+Step 1 — Install host prerequisites
+------------------------------------
+  cd /path/to/manual_tests/late_reconciliation_repro
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+  kubectl --context its1 get managedclusters -L name
+
+
+Step 3 — Create the StatefulSet on the WDS and downsync it
+----------------------------------------------------------
+  kubectl --context wds1 apply -f late_seed.yaml
+  kubectl --context wds1 apply -f late_policy.yaml
+
+  kubectl --context edge-1 wait --for=create -n late-revert sts/web --timeout=120s
+  kubectl --context edge-1 -n late-revert rollout status sts/web --timeout=180s
+
+
+Step 4 — Watch the StatefulSet on the edge (second terminal)
+-----------------------------------------------------------
+  Leave this running (one block every 20 s: the template image and readiness, then each Pod's image and state):
+
+  while true; do
+    echo "$(date +%T)  $(kubectl --context edge-1 -n late-revert get sts web \
+      -o jsonpath='template image: {.spec.template.spec.containers[0].image}  ready: {.status.readyReplicas}/{.spec.replicas}  updated: {.status.updatedReplicas}')"
+    kubectl --context edge-1 -n late-revert get pods -l app=web \
+      -o jsonpath='{range .items[*]}            pod {.metadata.name}  image: {.spec.containers[0].image}  ready: {.status.containerStatuses[0].ready}  waiting: {.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}'
+    sleep 20
+  done
+
+
+Step 5 — Change the image on the edge (first terminal)
+------------------------------------------------------
+  date +%T; kubectl --context edge-1 -n late-revert patch sts web --type=json \
+    -p '[{"op":"replace","path":"/spec/template/spec/containers/0/image","value":"registry.k8s.io/pause:no-such-tag"}]'
+
+  In the watch: web-1 gets the broken image within seconds (ErrImagePull / ImagePullBackOff), ready 1/2. Some
+  time later (up to about 5 minutes) the template image is back to pause:3.10, but web-1 keeps pause:no-such-tag
+  and ready stays 1/2. Wait until the template image is back before Step 6.
+
+
+Step 6 — The state on the edge after the revert
+-----------------------------------------------
+  kubectl --context edge-1 -n late-revert get sts web \
+    -o jsonpath='template image: {.spec.template.spec.containers[0].image}{"\n"}currentRevision: {.status.currentRevision}{"\n"}updateRevision: {.status.updateRevision}{"\n"}readyReplicas: {.status.readyReplicas}{"\n"}'
+  kubectl --context edge-1 -n late-revert get pods -l app=web -L controller-revision-hash -o wide
+
+  # the last writes to the StatefulSet: the work agent's revert and when it happened
+  kubectl --context edge-1 -n late-revert get sts web --show-managed-fields \
+    -o jsonpath='{range .metadata.managedFields[*]}{.manager} {.operation} {.time}{"\n"}{end}'
+
+  # the Work for the StatefulSet
+  WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+    -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="StatefulSet")]}{.metadata.name}{end}')
+  kubectl --context its1 -n edge-1 get manifestwork $WORK \
+    -o jsonpath='{range .status.conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+
+  Template pause:3.10, currentRevision = updateRevision (the good one), readyReplicas 1; web-1 on the broken
+  revision in ImagePullBackOff; last write work-agent Update; Work Applied=True, Available=True.
+  Run the pod listing again 5 minutes later: unchanged.
+
+
+Step 7 — Clean up
+-----------------
+  Stop the watch (Ctrl-C), then:
+  kubectl --context wds1 delete -f late_policy.yaml -f late_seed.yaml

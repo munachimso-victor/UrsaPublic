@@ -1,0 +1,35 @@
+# Namespace late-revert and a 2-replica StatefulSet "web" (default policies: OrderedReady, RollingUpdate).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: late-revert
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: late-revert
+spec:
+  clusterIP: None
+  selector:
+    app: web
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: web
+  namespace: late-revert
+spec:
+  serviceName: web
+  replicas: 2
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+      - name: web
+        image: registry.k8s.io/pause:3.10

@@ -1,0 +1,205 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+kubectl --context its1 get managedclusters -L name
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE   NAME
+edge-2   true           https://edge-2-control-plane:6443   True     True        9h    edge-2
+edge-3   true           https://edge-3-control-plane:6443   True     True        9h    edge-3
+edge-1   true           https://edge-1-control-plane:6443   True     True        10h   edge-1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ kubectl --context wds1 apply -f late_seed.yaml
+kubectl --context wds1 apply -f late_policy.yaml
+
+kubectl --context edge-1 wait --for=create -n late-revert sts/web --timeout=120s
+kubectl --context edge-1 -n late-revert rollout status sts/web --timeout=180s
+namespace/late-revert created
+service/web created
+statefulset.apps/web created
+bindingpolicy.control.kubestellar.io/late-revert-repro created
+statefulset.apps/web condition met
+Waiting for 2 pods to be ready...
+Waiting for 1 pods to be ready...
+Waiting for 1 pods to be ready...
+partitioned roll out complete: 2 new pods have been updated...
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ date +%T; kubectl --context edge-1 -n late-revert patch sts web --type=json \
+  -p '[{"op":"replace","path":"/spec/template/spec/containers/0/image","value":"registry.k8s.io/pause:no-such-tag"}]'
+10:16:45
+statefulset.apps/web patched
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ kubectl --context edge-1 -n late-revert get sts web \
+  -o jsonpath='template image: {.spec.template.spec.containers[0].image}{"\n"}currentRevision: {.status.currentRevision}{"\n"}updateRevision: {.status.updateRevision}{"\n"}readyReplicas: {.status.readyReplicas}{"\n"}'
+kubectl --context edge-1 -n late-revert get pods -l app=web -L controller-revision-hash -o wide
+template image: registry.k8s.io/pause:3.10
+currentRevision: web-7cb66bf965
+updateRevision: web-7cb66bf965
+readyReplicas: 1
+NAME    READY   STATUS         RESTARTS   AGE     IP            NODE                   NOMINATED NODE   READINESS GATES   CONTROLLER-REVISION-HASH
+web-0   1/1     Running        0          4m59s   10.244.0.27   edge-1-control-plane   <none>           <none>            web-7cb66bf965
+web-1   0/1     ErrImagePull   0          3m9s    10.244.0.29   edge-1-control-plane   <none>           <none>            web-7db78656c5
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ # the last writes to the StatefulSet: the work agent's revert and when it happened
+kubectl --context edge-1 -n late-revert get sts web --show-managed-fields \
+  -o jsonpath='{range .metadata.managedFields[*]}{.manager} {.operation} {.time}{"\n"}{end}'
+kube-controller-manager Update 2026-12-01T16:19:54Z
+work-agent Update 2026-12-01T16:19:54Z
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ # the Work for the StatefulSet
+WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+  -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="StatefulSet")]}{.metadata.name}{end}')
+kubectl --context its1 -n edge-1 get manifestwork $WORK \
+  -o jsonpath='{range .status.conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+Work status for edge-1: Applied=True Apply manifest work complete
+Work status for edge-1: Available=True All resources are available
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ kubectl --context edge-1 -n late-revert get pods -l app=web -L controller-revision-hash -o wide
+NAME    READY   STATUS             RESTARTS   AGE     IP            NODE                   NOMINATED NODE   READINESS GATES   CONTROLLER-REVISION-HASH
+web-0   1/1     Running            0          8m21s   10.244.0.27   edge-1-control-plane   <none>           <none>            web-7cb66bf965
+web-1   0/1     ImagePullBackOff   0          6m31s   10.244.0.29   edge-1-control-plane   <none>           <none>            web-7db78656c5
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+  -K ~/.kube/kubeflex -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-12-01_10:24:02
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-Kr1C
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex
+Validating contexts(s):
+✔ edge-1
+✔ edge-2
+✔ edge-3 *
+✔ its1
+✔ kind-kubeflex
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-s64pq, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-78vw2 namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-gthls namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-Kr1C/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-Kr1C
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
+
+
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ export KUBECONFIG=~/.kube/kubeflex
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$ while true; do
+  echo "$(date +%T)  $(kubectl --context edge-1 -n late-revert get sts web \
+    -o jsonpath='template image: {.spec.template.spec.containers[0].image}  ready: {.status.readyReplicas}/{.spec.replicas}  updated: {.status.updatedReplicas}')"
+  kubectl --context edge-1 -n late-revert get pods -l app=web \
+    -o jsonpath='{range .items[*]}            pod {.metadata.name}  image: {.spec.containers[0].image}  ready: {.status.containerStatuses[0].ready}  waiting: {.status.containerStatuses[0].state.waiting.reason}{"\n"}{end}'
+  sleep 20
+done
+10:16:20  template image: registry.k8s.io/pause:3.10  ready: 2/2  updated: 2
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+10:16:40  template image: registry.k8s.io/pause:3.10  ready: 2/2  updated: 2
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+10:17:00  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:17:20  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ErrImagePull
+10:17:40  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ErrImagePull
+10:18:01  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:18:21  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:18:41  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ErrImagePull
+10:19:01  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:19:21  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:19:42  template image: registry.k8s.io/pause:no-such-tag  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:20:02  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:20:22  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:20:42  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:21:02  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:21:22  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:21:43  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:22:03  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:22:23  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:22:43  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ErrImagePull
+10:23:03  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+10:23:23  template image: registry.k8s.io/pause:3.10  ready: 1/2  updated: 1
+            pod web-0  image: registry.k8s.io/pause:3.10  ready: true  waiting:
+            pod web-1  image: registry.k8s.io/pause:no-such-tag  ready: false  waiting: ImagePullBackOff
+^Z
+[2]+  Stopped                 sleep 20
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/late_reconciliation_repro$
