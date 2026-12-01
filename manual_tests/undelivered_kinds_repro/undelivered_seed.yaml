@@ -1,0 +1,111 @@
+# Ursa's seed objects, copied verbatim from Ursa's resource catalog (Resources/resources_v5.yaml):
+# a Namespace and a ConfigMap (delivered, as a control), and one object of each of the five kinds Ursa found never
+# delivered: Endpoints, EndpointSlice (in namespace default), APIService, PriorityLevelConfiguration and FlowSchema.
+# The APIService points at a Service that does not exist; it is only stored, its API is never served.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ursa-namespace-template
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: ursa-configmap-template
+  namespace: ursa-namespace-template
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+data:
+  custom_config: This is a template for a ConfigMap used in ursa testing.
+---
+apiVersion: v1
+kind: Endpoints
+metadata:
+  name: ursa-endpoints-template
+  namespace: ursa-namespace-template
+subsets:
+- addresses:
+  - ip: 10.244.1.5
+    nodeName: ursa-node-template
+    targetRef:
+      kind: Pod
+      name: ursa-ultimate-test-pod
+      namespace: ursa-namespace-template
+  ports:
+  - port: 24007
+    name: gluster-mgmt
+    protocol: TCP
+---
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: eps-group-3
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+addressType: IPv4
+ports:
+- port: 80
+endpoints:
+- addresses:
+  - 10.0.0.2
+---
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1alpha1.testing.example.com
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+spec:
+  group: testing.example.com
+  version: v1alpha1
+  groupPriorityMinimum: 1000
+  versionPriority: 15
+  service:
+    name: my-extension-service
+    namespace: default
+    port: 443
+  insecureSkipTLSVerify: true
+---
+apiVersion: flowcontrol.apiserver.k8s.io/v1
+kind: PriorityLevelConfiguration
+metadata:
+  name: system-express-lane
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+spec:
+  type: Limited
+  limited:
+    nominalConcurrencyShares: 200
+    limitResponse:
+      type: Queue
+      queuing:
+        queueLengthLimit: 50
+        queues: 64
+        handSize: 6
+---
+apiVersion: flowcontrol.apiserver.k8s.io/v1
+kind: FlowSchema
+metadata:
+  name: system-traffic-rule
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+spec:
+  matchingPrecedence: 100
+  priorityLevelConfiguration:
+    name: system-express-lane
+  rules:
+  - subjects:
+    - kind: ServiceAccount
+      serviceAccount:
+        name: cluster-autoscaler
+        namespace: kube
+    resourceRules:
+    - verbs:
+      - '*'
+      resources:
+      - '*'
+      apiGroups:
+      - '*'
+      namespaces:
+      - '*'

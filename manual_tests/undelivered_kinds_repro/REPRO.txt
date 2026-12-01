@@ -1,0 +1,101 @@
+Manual repro: objects of some kinds are silently never downsynced, with no condition, event or log
+=================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/undelivered_kinds_repro/
+
+Repro shape:
+  Ursa's seed objects: a Namespace and a ConfigMap (a control, delivered), and one object of each of the five kinds
+  Ursa found never delivered (Endpoints, EndpointSlice, APIService, PriorityLevelConfiguration, FlowSchema). One
+  BindingPolicy selects all seven for edge-1. Only the Namespace and the ConfigMap arrive; the Binding leaves the five
+  others out without a reason, and no condition, event or log line names them.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log), kubestellar-snapshot-undelivered.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  undelivered_seed.yaml    (Ursa's seed objects: Namespace, ConfigMap, Endpoints, EndpointSlice, APIService,
+                            PriorityLevelConfiguration, FlowSchema)
+  undelivered_policy.yaml  (BindingPolicy undelivered-kinds: one clause per object -> edge-1)
+
+
+Step 1 — Host prereqs
+---------------------
+
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+  
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+  
+  kubectl --context its1 get managedclusters -L name
+
+Step 3 — Create the objects on the WDS
+--------------------------------------
+
+  kubectl --context wds1 apply -f undelivered_seed.yaml
+  
+  # list the seven objects on the WDS, to show they exist there:
+  # the Namespace; the ConfigMap and Endpoints in it; the EndpointSlice (namespace default); the three cluster-scoped ones
+  kubectl --context wds1 get namespace/ursa-namespace-template
+  kubectl --context wds1 -n ursa-namespace-template get configmap/ursa-configmap-template endpoints/ursa-endpoints-template
+  kubectl --context wds1 -n default get endpointslice.discovery.k8s.io/eps-group-3
+  kubectl --context wds1 get apiservice/v1alpha1.testing.example.com prioritylevelconfiguration/system-express-lane flowschema/system-traffic-rule
+
+  All seven exist on the WDS (kubectl's discovery warnings about `testing.example.com/v1alpha1`, the API the APIService registers but nothing serves, are left out here and below):
+
+Step 4 — Downsync them to edge-1 and look at what arrived
+---------------------------------------------------------
+
+  kubectl --context wds1 apply -f undelivered_policy.yaml
+  
+  # wait until the ConfigMap is on edge-1, then give the rest a minute
+  kubectl --context edge-1 wait --for=create -n ursa-namespace-template configmap/ursa-configmap-template --timeout=120s
+  sleep 60
+  
+  # look for the same seven objects on edge-1
+  kubectl --context edge-1 -n ursa-namespace-template get configmap/ursa-configmap-template endpoints/ursa-endpoints-template
+  kubectl --context edge-1 -n default get endpointslice.discovery.k8s.io/eps-group-3
+  kubectl --context edge-1 get apiservice/v1alpha1.testing.example.com prioritylevelconfiguration/system-express-lane flowschema/system-traffic-rule
+
+  Only the ConfigMap (and its Namespace) is on `edge-1`; the five others are not found:
+
+Step 5 — Look for any report of the five missing objects
+--------------------------------------------------------
+
+  # the BindingPolicy's status: any condition about objects it selected but will not downsync?
+  kubectl --context wds1 get bindingpolicy undelivered-kinds -o jsonpath='BindingPolicy undelivered-kinds status: {.status}{"\n"}'
+  
+  # the Binding: the list of objects KubeStellar resolved from the BindingPolicy and will downsync, then its status
+  kubectl --context wds1 get bindings.control.kubestellar.io undelivered-kinds \
+    -o jsonpath='{range .spec.workload.clusterScope[*]}Binding workload: {.resource} {.name}{"\n"}{end}{range .spec.workload.namespaceScope[*]}Binding workload: {.resource} {.namespace}/{.name}{"\n"}{end}Binding status: {.status}{"\n"}'
+  
+  # any warning event on the WDS
+  kubectl --context wds1 get events -A --field-selector type=Warning
+  
+  # the controller log (setup_kubestellar.sh sets verbosity 5): how often each object is named,
+  # leaving out the line that logs the BindingPolicy itself (it lists the object names)
+  kubectl --context kind-kubeflex -n wds1-system logs deploy/kubestellar-controller-manager -c manager > ks-controller.log
+  for o in ursa-configmap-template ursa-endpoints-template eps-group-3 v1alpha1.testing.example.com system-express-lane system-traffic-rule; do
+    echo "controller log lines naming $o: $(grep $o ks-controller.log | grep -vc 'Noted BindingPolicy')"
+  done
+  # the only trace of the exclusions: one line per excluded API group, at startup
+  grep 'Ignoring APIResourceList' ks-controller.log | cut -c1-160
+
+  The BindingPolicy and the Binding have no condition, the Binding silently leaves the five objects out, there is no event, and the controller log names only the ConfigMap. The only trace of the exclusions is the startup lines for the excluded API groups; the excluded resource name `endpoints` does not appear at all.
+
+Step 6 — Clean up
+-----------------
+
+  kubectl --context wds1 delete -f undelivered_policy.yaml -f undelivered_seed.yaml
+  rm -f ks-controller.log
+

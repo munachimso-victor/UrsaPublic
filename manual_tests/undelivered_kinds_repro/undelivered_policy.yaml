@@ -1,0 +1,51 @@
+# One downsync clause per seed object (kind + namespace + name), all bound to edge-1.
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: undelivered-kinds
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-1
+  downsync:
+  - apiGroup: ''
+    resources:
+    - namespaces
+    objectNames:
+    - ursa-namespace-template
+  - apiGroup: ''
+    resources:
+    - configmaps
+    objectNames:
+    - ursa-configmap-template
+    namespaces:
+    - ursa-namespace-template
+  - apiGroup: ''
+    resources:
+    - endpoints
+    objectNames:
+    - ursa-endpoints-template
+    namespaces:
+    - ursa-namespace-template
+  - apiGroup: discovery.k8s.io
+    resources:
+    - endpointslices
+    objectNames:
+    - eps-group-3
+    namespaces:
+    - default
+  - apiGroup: apiregistration.k8s.io
+    resources:
+    - apiservices
+    objectNames:
+    - v1alpha1.testing.example.com
+  - apiGroup: flowcontrol.apiserver.k8s.io
+    resources:
+    - prioritylevelconfigurations
+    objectNames:
+    - system-express-lane
+  - apiGroup: flowcontrol.apiserver.k8s.io
+    resources:
+    - flowschemas
+    objectNames:
+    - system-traffic-rule

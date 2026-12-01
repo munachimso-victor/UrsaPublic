@@ -1,0 +1,244 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ cd /data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ export KUBECONFIG=~/.kube/kubeflex
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+kubectl --context its1 get managedclusters -L name
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE   NAME
+edge-2   true           https://edge-2-control-plane:6443   True     True        11h   edge-2
+edge-3   true           https://edge-3-control-plane:6443   True     True        11h   edge-3
+edge-1   true           https://edge-1-control-plane:6443   True     True        11h   edge-1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ kubectl --context wds1 apply -f undelivered_seed.yaml
+
+# all seven objects exist on the WDS
+kubectl --context wds1 get namespace/ursa-namespace-template
+kubectl --context wds1 -n ursa-namespace-template get configmap/ursa-configmap-template endpoints/ursa-endpoints-template
+kubectl --context wds1 -n default get endpointslice.discovery.k8s.io/eps-group-3
+kubectl --context wds1 get apiservice/v1alpha1.testing.example.com prioritylevelconfiguration/system-express-lane flowschema/system-traffic-rule
+namespace/ursa-namespace-template created
+configmap/ursa-configmap-template created
+endpoints/ursa-endpoints-template created
+endpointslice.discovery.k8s.io/eps-group-3 created
+apiservice.apiregistration.k8s.io/v1alpha1.testing.example.com created
+prioritylevelconfiguration.flowcontrol.apiserver.k8s.io/system-express-lane created
+flowschema.flowcontrol.apiserver.k8s.io/system-traffic-rule created
+NAME                      STATUS   AGE
+ursa-namespace-template   Active   0s
+NAME                                DATA   AGE
+configmap/ursa-configmap-template   1      0s
+
+NAME                                ENDPOINTS          AGE
+endpoints/ursa-endpoints-template   10.244.1.5:24007   0s
+E1201 11:54:10.691252 1277022 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 11:54:10.697864 1277022 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:54:10.702628 1277022 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:54:10.704376 1277022 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+NAME          ADDRESSTYPE   PORTS   ENDPOINTS   AGE
+eps-group-3   IPv4          80      10.0.0.2    0s
+E1201 11:54:10.793286 1277046 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 11:54:10.795618 1277046 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:54:10.798352 1277046 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:54:10.800937 1277046 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:54:10.803509 1277046 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+NAME                                                             SERVICE                        AVAILABLE                 AGE
+apiservice.apiregistration.k8s.io/v1alpha1.testing.example.com   default/my-extension-service   False (ServiceNotFound)   0s
+
+NAME                                                                          TYPE      NOMINALCONCURRENCYSHARES   QUEUES   HANDSIZE   QUEUELENGTHLIMIT   AGE
+prioritylevelconfiguration.flowcontrol.apiserver.k8s.io/system-express-lane   Limited   200                        64       6          50                 0s
+
+NAME                                                          PRIORITYLEVEL         MATCHINGPRECEDENCE   DISTINGUISHERMETHOD   AGE   MISSINGPL
+flowschema.flowcontrol.apiserver.k8s.io/system-traffic-rule   system-express-lane   100                  <none>                0s    False
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$  kubectl --context wds1 apply -f undelivered_policy.yaml
+E1201 11:54:47.219095 1277675 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 11:54:47.221055 1277675 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+bindingpolicy.control.kubestellar.io/undelivered-kinds created
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ kubectl --context edge-1 wait --for=create -n ursa-namespace-template configmap/ursa-configmap-template --timeout=120s
+sleep 60
+
+kubectl --context edge-1 -n ursa-namespace-template get configmap/ursa-configmap-template endpoints/ursa-endpoints-template
+kubectl --context edge-1 -n default get endpointslice.discovery.k8s.io/eps-group-3
+kubectl --context edge-1 get apiservice/v1alpha1.testing.example.com prioritylevelconfiguration/system-express-lane flowschema/system-traffic-rule
+configmap/ursa-configmap-template condition met
+Warning: v1 Endpoints is deprecated in v1.33+; use discovery.k8s.io/v1 EndpointSlice
+NAME                      DATA   AGE
+ursa-configmap-template   1      109s
+Error from server (NotFound): endpoints "ursa-endpoints-template" not found
+Error from server (NotFound): endpointslices.discovery.k8s.io "eps-group-3" not found
+Error from server (NotFound): apiservices.apiregistration.k8s.io "v1alpha1.testing.example.com" not found
+Error from server (NotFound): prioritylevelconfigurations.flowcontrol.apiserver.k8s.io "system-express-lane" not found
+Error from server (NotFound): flowschemas.flowcontrol.apiserver.k8s.io "system-traffic-rule" not found
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ # the Binding lists what KubeStellar will downsync: only the Namespace and the ConfigMap
+kubectl --context wds1 get bindings.control.kubestellar.io undelivered-kinds \
+  -o jsonpath='{range .spec.workload.clusterScope[*]}Binding workload: {.resource} {.name}{"\n"}{end}{range .spec.workload.namespaceScope[*]}Binding workload: {.resource} {.namespace}/{.name}{"\n"}{end}Binding status: {.status}{"\n"}'
+
+# no warning events on the WDS
+kubectl --context wds1 get events -A --field-selector type=Warning
+
+# the controller log (setup_kubestellar.sh sets verbosity 5): how often each object is named
+kubectl --context kind-kubeflex -n wds1-system logs deploy/kubestellar-controller-manager -c manager > ks-controller.log
+for o in ursa-configmap-template ursa-endpoints-template eps-group-3 v1alpha1.testing.example.com system-express-lane system-traffic-rule; do
+  echo "controller log lines naming $o: $(grep -c $o ks-controller.log)"
+done
+# the only trace of the exclusions: one line per excluded API group, at startup
+grep 'Ignoring APIResourceList' ks-controller.log | cut -c1-160
+E1201 11:57:04.236390 1279956 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 11:57:04.245234 1279956 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.247343 1279956 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.249889 1279956 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.266105 1279956 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 11:57:04.268879 1279956 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.273415 1279956 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.276607 1279956 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+Binding workload: namespaces ursa-namespace-template
+Binding workload: configmaps ursa-namespace-template/ursa-configmap-template
+Binding status: {"observedGeneration":1}
+E1201 11:57:04.379929 1279988 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 11:57:04.392561 1279988 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.394879 1279988 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 11:57:04.397536 1279988 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+No resources found
+controller log lines naming ursa-configmap-template: 10
+controller log lines naming ursa-endpoints-template: 1
+controller log lines naming eps-group-3: 1
+controller log lines naming v1alpha1.testing.example.com: 1
+controller log lines naming system-express-lane: 1
+controller log lines naming system-traffic-rule: 1
+I1201 06:10:20.860045       1 binding-controller.go:410] "Ignoring APIResourceList" logger="Binding" groupVersion="apiregistration.k8s.io/v1"
+I1201 06:10:20.863535       1 binding-controller.go:410] "Ignoring APIResourceList" logger="Binding" groupVersion="coordination.k8s.io/v1"
+I1201 06:10:20.864113       1 binding-controller.go:410] "Ignoring APIResourceList" logger="Binding" groupVersion="discovery.k8s.io/v1"
+I1201 06:10:20.864136       1 binding-controller.go:410] "Ignoring APIResourceList" logger="Binding" groupVersion="flowcontrol.apiserver.k8s.io/v1"
+I1201 06:10:20.864168       1 binding-controller.go:410] "Ignoring APIResourceList" logger="Binding" groupVersion="flowcontrol.apiserver.k8s.io/v1beta3"
+I1201 06:10:20.864182       1 binding-controller.go:410] "Ignoring APIResourceList" logger="Binding" groupVersion="control.kubestellar.io/v1alpha1"
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ kubectl --context wds1 get bindingpolicy undelivered-kinds -o jsonpath='BindingPolicy undelivered-kinds status: {.status}{"\n"}'
+
+for o in ursa-configmap-template ursa-endpoints-template eps-group-3 v1alpha1.testing.example.com system-express-lane system-traffic-rule; do
+  echo "controller log lines naming $o: $(grep $o ks-controller.log | grep -vc 'Noted BindingPolicy')"
+done
+E1201 12:00:29.450980 1283439 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:00:29.457288 1283439 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:00:29.460088 1283439 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:00:29.462284 1283439 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+BindingPolicy undelivered-kinds status: {"observedGeneration":1}
+controller log lines naming ursa-configmap-template: 9
+controller log lines naming ursa-endpoints-template: 0
+controller log lines naming eps-group-3: 0
+controller log lines naming v1alpha1.testing.example.com: 0
+controller log lines naming system-express-lane: 0
+controller log lines naming system-traffic-rule: 0
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/undelivered_kinds_repro$ bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+  -K ~/.kube/kubeflex -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-12-01_12:06:30
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-UDPw
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex
+Validating contexts(s):
+✔ edge-1
+✔ edge-2
+✔ edge-3 *
+✔ its1
+✔ kind-kubeflex
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-s64pq, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-78vw2 namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-gthls namespace=wds1-system, status=running
+  - CRDs:
+E1201 12:06:37.758038 1291176 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:37.770261 1291176 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.773190 1291176 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.774858 1291176 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+    - bindingpolicies.control.kubestellar.io: established=E1201 12:06:37.876253 1291204 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:37.877690 1291204 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.879775 1291204 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.886391 1291204 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:37.895347 1291204 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.898515 1291204 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.900681 1291204 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+true
+    - bindings.control.kubestellar.io: established=E1201 12:06:37.982711 1291229 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:37.994026 1291229 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:37.995813 1291229 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.005082 1291229 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.011453 1291229 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.015459 1291229 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.016986 1291229 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+true
+    - combinedstatuses.control.kubestellar.io: established=E1201 12:06:38.101739 1291259 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.108554 1291259 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.111323 1291259 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.116703 1291259 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.125463 1291259 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.130886 1291259 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.133187 1291259 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+true
+    - customtransforms.control.kubestellar.io: established=E1201 12:06:38.231472 1291290 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.233225 1291290 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.235960 1291290 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.241112 1291290 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.251816 1291290 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.254514 1291290 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.256271 1291290 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+true
+    - statuscollectors.control.kubestellar.io: established=E1201 12:06:38.335326 1291321 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.348459 1291321 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.351706 1291321 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.365570 1291321 memcache.go:403] "Couldn't get resource list" err="the server is currently unable to handle the request" groupVersion="testing.example.com/v1alpha1"
+E1201 12:06:38.367091 1291321 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.371231 1291321 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+E1201 12:06:38.372825 1291321 memcache.go:133] "Couldn't get resource list" err="the server is currently unable to handle the request" gv="testing.example.com/v1alpha1"
+true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-UDPw/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-UDPw
