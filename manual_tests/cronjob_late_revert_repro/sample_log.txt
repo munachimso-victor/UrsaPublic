@@ -1,0 +1,266 @@
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ export KUBECONFIG=~/.kube/kubeflex
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+
+kubectl --context its1 get managedclusters -L name
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+clusterrole.rbac.authorization.k8s.io/klusterlet-infra-manager unchanged
+clusterrolebinding.rbac.authorization.k8s.io/klusterlet-infra-manager-binding unchanged
+NAME     HUB ACCEPTED   MANAGED CLUSTER URLS                JOINED   AVAILABLE   AGE   NAME
+edge-2   true           https://edge-2-control-plane:6443   True     True        10h   edge-2
+edge-3   true           https://edge-3-control-plane:6443   True     True        10h   edge-3
+edge-1   true           https://edge-1-control-plane:6443   True     True        10h   edge-1
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ kubectl --context wds1 apply -f cronjob_seed.yaml
+kubectl --context wds1 apply -f cronjob_policy.yaml
+
+kubectl --context edge-1 wait --for=create -n ursa-namespace-template cronjob/ursa-cronjob-basic --timeout=120s
+namespace/ursa-namespace-template created
+cronjob.batch/ursa-cronjob-basic created
+bindingpolicy.control.kubestellar.io/cronjob-late-revert created
+cronjob.batch/ursa-cronjob-basic condition met
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ date +%T; kubectl --context edge-1 -n ursa-namespace-template patch cronjob ursa-cronjob-basic --type=json \
+  -p '[{"op":"replace","path":"/spec/jobTemplate/spec/template/spec/containers/0/command/2","value":"echo edge-script ran"}]'
+11:11:59
+cronjob.batch/ursa-cronjob-basic patched
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ date +%T; kubectl --context edge-1 -n ursa-namespace-template patch cronjob ursa-cronjob-basic --type=json \
+  -p '[{"op":"replace","path":"/spec/jobTemplate/spec/template/spec/containers/0/command/2","value":"sleep infinity"}]'
+11:16:07
+cronjob.batch/ursa-cronjob-basic patched
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ # the CronJob's template is the WDS's again; the Job it still counts as running; its last success
+kubectl --context edge-1 -n ursa-namespace-template get cronjob ursa-cronjob-basic \
+  -o jsonpath='CronJob script: {.spec.jobTemplate.spec.template.spec.containers[0].command[2]}{"\n"}active: {.status.active[*].name}{"\n"}lastScheduleTime: {.status.lastScheduleTime}{"\n"}lastSuccessfulTime: {.status.lastSuccessfulTime}{"\n"}'
+
+# the Jobs on the edge, with the script each one runs
+kubectl --context edge-1 -n ursa-namespace-template get jobs \
+  -o custom-columns='NAME:.metadata.name,CREATED:.metadata.creationTimestamp,SCRIPT:.spec.template.spec.containers[0].command[2],ACTIVE:.status.active,SUCCEEDED:.status.succeeded'
+
+# the last writes to the CronJob: the work agent's revert and when it happened
+kubectl --context edge-1 -n ursa-namespace-template get cronjob ursa-cronjob-basic --show-managed-fields \
+  -o jsonpath='{range .metadata.managedFields[*]}{.manager} {.operation} {.time}{"\n"}{end}'
+
+# the Work for the CronJob
+WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+  -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="CronJob")]}{.metadata.name}{end}')
+kubectl --context its1 -n edge-1 get manifestwork $WORK \
+  -o jsonpath='{range .status.conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+CronJob script: echo ok
+active: ursa-cronjob-basic-29935757
+lastScheduleTime: 2026-12-01T17:17:00Z
+lastSuccessfulTime: 2026-12-01T17:16:03Z
+NAME                          CREATED                SCRIPT           ACTIVE   SUCCEEDED
+ursa-cronjob-basic-29935756   2026-12-01T17:16:00Z   echo ok          <none>   1
+ursa-cronjob-basic-29935757   2026-12-01T17:17:00Z   sleep infinity   1        <none>
+kube-controller-manager Update 2026-12-01T17:17:00Z
+work-agent Update 2026-12-01T17:19:54Z
+Work status for edge-1: Applied=True Apply manifest work complete
+Work status for edge-1: Available=True All resources are available
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ bash <(curl -s https://raw.githubusercontent.com/kubestellar/kubestellar/refs/heads/main/scripts/kubestellar-snapshot.sh) \
+  -K ~/.kube/kubeflex -V -Y -L
+kubestellar-snapshot.sh v0.3.0
+
+Script run on 2026-12-01_11:26:38
+Checking script dependencies:
+✔ kubectl version v1.37.2 at /usr/local/bin/kubectl
+✔ helm version v3.22.1 at /usr/local/bin/helm
+✔ jq version jq-1.6 at /usr/bin/jq
+✔ yq version yq (https://github.com/mikefarah/yq/) version v4.54.3 at /usr/local/bin/yq
+Creating temporary folder: ./kubestellar-snapshot-tVUG
+Using kubeconfig(s): /users/mvn27/.kube/kubeflex
+Validating contexts(s):
+✔ edge-1
+✔ edge-2
+✔ edge-3 *
+✔ its1
+✔ kind-kubeflex
+✔ wds1
+
+KubeStellar:
+- Helm chart ks-core (v0.29.0) in namespace default in context kind-kubeflex
+  - Secret=sh.helm.release.v1.ks-core.v1 in namespace default
+
+KubeFlex:
+- kubeflex-system namespace in context kind-kubeflex
+- controller-manager: version=0.9.1, pod=kubeflex-controller-manager-6488fcfc67-s64pq, status=running
+- postgres-postgresql-0: pod=postgres-postgresql-0, status=running
+- CRDs:
+  - controlplanes.tenancy.kflex.kubestellar.org: established=true
+  - postcreatehooks.tenancy.kflex.kubestellar.org: established=true
+
+Control Planes:
+- its1: type=vcluster, pch=, context=kind-kubeflex, namespace=its1-system
+  - KubeStellar controller manager: version=, pod= namespace=its1-system, status=
+  - Transport controller: version=, pod= namespace=its1-system, status=
+  - CRDs:
+    - workstatuses.control.kubestellar.io: established=true
+- wds1: type=k8s, pch=, context=kind-kubeflex, namespace=wds1-system
+  - KubeStellar controller manager: version=0.29.0, pod=kubestellar-controller-manager-5fcbcc55fc-78vw2 namespace=wds1-system, status=running
+  - Transport controller: version=0.29.0, pod=transport-controller-549cfc99c6-gthls namespace=wds1-system, status=running
+  - CRDs:
+    - bindingpolicies.control.kubestellar.io: established=true
+    - bindings.control.kubestellar.io: established=true
+    - combinedstatuses.control.kubestellar.io: established=true
+    - customtransforms.control.kubestellar.io: established=true
+    - statuscollectors.control.kubestellar.io: established=true
+
+Managed Clusters:
+
+Binding Policies:
+
+Bindings:
+
+Manifest Works:
+
+Work Statuses:
+
+Saving logs and/or YAML from ./kubestellar-snapshot-tVUG/kubestellar-snapshot to ./kubestellar-snapshot.tar.gz
+Removing temporary folder: ./kubestellar-snapshot-tVUG
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$ while true; do
+  # the script of the CronJob's template (third element of the command), the Jobs it counts as running, its last success
+  echo "$(date +%T)  $(kubectl --context edge-1 -n ursa-namespace-template get cronjob ursa-cronjob-basic \
+    -o jsonpath='CronJob script: {.spec.jobTemplate.spec.template.spec.containers[0].command[2]}  active: {.status.active[*].name}  lastSuccessfulTime: {.status.lastSuccessfulTime}')"
+  # one line per Job: name, creation time, its script, active / succeeded counts
+  kubectl --context edge-1 -n ursa-namespace-template get jobs \
+    -o jsonpath='{range .items[*]}            job {.metadata.name}  created {.metadata.creationTimestamp}  script {.spec.template.spec.containers[0].command[2]}  active {.status.active}  succeeded {.status.succeeded}{"\n"}{end}'
+  sleep 20
+done
+11:11:20  CronJob script: echo ok  active:   lastSuccessfulTime: 2026-12-01T17:11:03Z
+            job ursa-cronjob-basic-29935751  created 2026-12-01T17:11:00Z  script echo ok  active   succeeded 1
+11:11:41  CronJob script: echo ok  active:   lastSuccessfulTime: 2026-12-01T17:11:03Z
+            job ursa-cronjob-basic-29935751  created 2026-12-01T17:11:00Z  script echo ok  active   succeeded 1
+11:12:01  CronJob script: echo edge-script ran  active: ursa-cronjob-basic-29935752  lastSuccessfulTime: 2026-12-01T17:11:03Z
+            job ursa-cronjob-basic-29935751  created 2026-12-01T17:11:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935752  created 2026-12-01T17:12:00Z  script echo edge-script ran  active 1  succeeded
+11:12:21  CronJob script: echo edge-script ran  active:   lastSuccessfulTime: 2026-12-01T17:12:03Z
+            job ursa-cronjob-basic-29935752  created 2026-12-01T17:12:00Z  script echo edge-script ran  active   succeeded 1
+11:12:41  CronJob script: echo edge-script ran  active:   lastSuccessfulTime: 2026-12-01T17:12:03Z
+            job ursa-cronjob-basic-29935752  created 2026-12-01T17:12:00Z  script echo edge-script ran  active   succeeded 1
+11:13:01  CronJob script: echo edge-script ran  active: ursa-cronjob-basic-29935753  lastSuccessfulTime: 2026-12-01T17:12:03Z
+            job ursa-cronjob-basic-29935752  created 2026-12-01T17:12:00Z  script echo edge-script ran  active   succeeded 1
+            job ursa-cronjob-basic-29935753  created 2026-12-01T17:13:00Z  script echo edge-script ran  active 1  succeeded
+11:13:22  CronJob script: echo edge-script ran  active:   lastSuccessfulTime: 2026-12-01T17:13:03Z
+            job ursa-cronjob-basic-29935753  created 2026-12-01T17:13:00Z  script echo edge-script ran  active   succeeded 1
+11:13:42  CronJob script: echo edge-script ran  active:   lastSuccessfulTime: 2026-12-01T17:13:03Z
+            job ursa-cronjob-basic-29935753  created 2026-12-01T17:13:00Z  script echo edge-script ran  active   succeeded 1
+11:14:02  CronJob script: echo edge-script ran  active: ursa-cronjob-basic-29935754  lastSuccessfulTime: 2026-12-01T17:13:03Z
+            job ursa-cronjob-basic-29935753  created 2026-12-01T17:13:00Z  script echo edge-script ran  active   succeeded 1
+            job ursa-cronjob-basic-29935754  created 2026-12-01T17:14:00Z  script echo edge-script ran  active 1  succeeded
+11:14:22  CronJob script: echo edge-script ran  active:   lastSuccessfulTime: 2026-12-01T17:14:03Z
+            job ursa-cronjob-basic-29935754  created 2026-12-01T17:14:00Z  script echo edge-script ran  active   succeeded 1
+11:14:42  CronJob script: echo edge-script ran  active:   lastSuccessfulTime: 2026-12-01T17:14:03Z
+            job ursa-cronjob-basic-29935754  created 2026-12-01T17:14:00Z  script echo edge-script ran  active   succeeded 1
+11:15:02  CronJob script: echo ok  active: ursa-cronjob-basic-29935755  lastSuccessfulTime: 2026-12-01T17:14:03Z
+            job ursa-cronjob-basic-29935754  created 2026-12-01T17:14:00Z  script echo edge-script ran  active   succeeded 1
+            job ursa-cronjob-basic-29935755  created 2026-12-01T17:15:00Z  script echo ok  active 1  succeeded
+11:15:23  CronJob script: echo ok  active:   lastSuccessfulTime: 2026-12-01T17:15:03Z
+            job ursa-cronjob-basic-29935755  created 2026-12-01T17:15:00Z  script echo ok  active   succeeded 1
+11:15:43  CronJob script: echo ok  active:   lastSuccessfulTime: 2026-12-01T17:15:03Z
+            job ursa-cronjob-basic-29935755  created 2026-12-01T17:15:00Z  script echo ok  active   succeeded 1
+11:16:03  CronJob script: echo ok  active:   lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+11:16:23  CronJob script: sleep infinity  active:   lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+11:16:43  CronJob script: sleep infinity  active:   lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+11:17:03  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:17:24  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:17:44  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:18:04  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:18:24  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:18:44  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:19:04  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:19:25  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:19:45  CronJob script: sleep infinity  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:20:05  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:20:25  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:20:45  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:21:05  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:21:26  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:21:46  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:22:06  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:22:26  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:22:46  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:23:06  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:23:27  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:23:47  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:24:07  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:24:27  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:24:47  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:25:08  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:25:28  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:25:48  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:26:08  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+11:26:28  CronJob script: echo ok  active: ursa-cronjob-basic-29935757  lastSuccessfulTime: 2026-12-01T17:16:03Z
+            job ursa-cronjob-basic-29935756  created 2026-12-01T17:16:00Z  script echo ok  active   succeeded 1
+            job ursa-cronjob-basic-29935757  created 2026-12-01T17:17:00Z  script sleep infinity  active 1  succeeded
+^Z
+[1]+  Stopped                 sleep 20
+mvn27@node0:/data/Ursa_wt/plan_t/manual_tests/cronjob_late_revert_repro$

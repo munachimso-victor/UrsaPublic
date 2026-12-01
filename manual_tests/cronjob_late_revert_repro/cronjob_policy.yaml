@@ -1,0 +1,13 @@
+# Binds the two seed objects to edge-1 by name (as Ursa's generated BindingPolicy does).
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: cronjob-late-revert
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-1
+  downsync:
+  - objectNames:
+    - ursa-namespace-template
+    - ursa-cronjob-basic

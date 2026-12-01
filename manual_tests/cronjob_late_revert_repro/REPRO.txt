@@ -1,0 +1,118 @@
+Manual repro: a CronJob changed on an edge is reverted only minutes later; a Job launched from the changed
+template in the meantime stays
+=============================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/cronjob_late_revert_repro/
+
+Repro shape:
+  Ursa's CronJob ursa-cronjob-basic (sh -c "echo ok", concurrencyPolicy Forbid, here every minute) is downsynced to
+  edge-1. On edge-1 its script is changed twice, each time waiting for KubeStellar's late revert: to a short script
+  (echo edge-script ran), which a Job runs in full before the revert; then to "sleep infinity", whose Job never ends
+  and, with Forbid, blocks every later run, while the Work reports Applied=True and Available=True.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log),
+  kubestellar-snapshot-late-cronjob.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  cronjob_seed.yaml    (Ursa's seed: Namespace ursa-namespace-template; CronJob ursa-cronjob-basic, every minute)
+  cronjob_policy.yaml  (BindingPolicy cronjob-late-revert: the two objects by name -> edge-1)
+
+
+Step 1 — Host prereqs
+---------------------
+
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+
+  export KUBECONFIG=~/.kube/kubeflex
+  ./setup_kubestellar.sh
+  
+  kubectl --context edge-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-3 apply -f fix-klusterlet-rbac.yaml
+  
+  kubectl --context its1 get managedclusters -L name
+
+Step 3 — Create the CronJob on the WDS and downsync it
+------------------------------------------------------
+
+  kubectl --context wds1 apply -f cronjob_seed.yaml
+  kubectl --context wds1 apply -f cronjob_policy.yaml
+  
+  kubectl --context edge-1 wait --for=create -n ursa-namespace-template cronjob/ursa-cronjob-basic --timeout=120s
+
+Step 4 — Watch the CronJob and its Jobs on the edge
+---------------------------------------------------
+
+  In a second terminal, leave this running (one block every 20 s: the CronJob's script, its running Jobs and last successful run, then each Job with its creation time, script and state):
+
+  while true; do
+    # the script of the CronJob's template (third element of the command), the Jobs it counts as running, its last success
+    echo "$(date +%T)  $(kubectl --context edge-1 -n ursa-namespace-template get cronjob ursa-cronjob-basic \
+      -o jsonpath='CronJob script: {.spec.jobTemplate.spec.template.spec.containers[0].command[2]}  active: {.status.active[*].name}  lastSuccessfulTime: {.status.lastSuccessfulTime}')"
+    # one line per Job: name, creation time, its script, active / succeeded counts
+    kubectl --context edge-1 -n ursa-namespace-template get jobs \
+      -o jsonpath='{range .items[*]}            job {.metadata.name}  created {.metadata.creationTimestamp}  script {.spec.template.spec.containers[0].command[2]}  active {.status.active}  succeeded {.status.succeeded}{"\n"}{end}'
+    sleep 20
+  done
+
+  Wait until at least one Job with the script `echo ok` has succeeded.
+
+Step 5 — A short script changed on the edge runs in full
+--------------------------------------------------------
+
+  In the first terminal, shortly after a full minute (so the next scheduled run is about a minute away):
+
+  date +%T; kubectl --context edge-1 -n ursa-namespace-template patch cronjob ursa-cronjob-basic --type=json \
+    -p '[{"op":"replace","path":"/spec/jobTemplate/spec/template/spec/containers/0/command/2","value":"echo edge-script ran"}]'
+
+  In the watch: at each full minute until KubeStellar reverts the script to echo ok, a Job runs the edge's script
+  (echo edge-script ran) and succeeds. If the script is back before the next full minute, run Step 5 again.
+
+Step 6 — A script that never ends blocks the CronJob for good
+-------------------------------------------------------------
+
+  Again in the first terminal, shortly after a full minute:
+
+  date +%T; kubectl --context edge-1 -n ursa-namespace-template patch cronjob ursa-cronjob-basic --type=json \
+    -p '[{"op":"replace","path":"/spec/jobTemplate/spec/template/spec/containers/0/command/2","value":"sleep infinity"}]'
+
+  In the watch: at the next full minute a Job with sleep infinity is created and keeps running; when KubeStellar
+  reverts the script to echo ok, that Job is still active, no new Job is created at any following minute, and
+  lastSuccessfulTime stops moving. If the script is back before the next full minute, run Step 6 again.
+
+Step 7 — The state on the edge after the revert
+-----------------------------------------------
+
+  # the CronJob's template is the WDS's again; the Job it still counts as running; its last success
+  kubectl --context edge-1 -n ursa-namespace-template get cronjob ursa-cronjob-basic \
+    -o jsonpath='CronJob script: {.spec.jobTemplate.spec.template.spec.containers[0].command[2]}{"\n"}active: {.status.active[*].name}{"\n"}lastScheduleTime: {.status.lastScheduleTime}{"\n"}lastSuccessfulTime: {.status.lastSuccessfulTime}{"\n"}'
+  
+  # the Jobs on the edge, with the script each one runs
+  kubectl --context edge-1 -n ursa-namespace-template get jobs \
+    -o custom-columns='NAME:.metadata.name,CREATED:.metadata.creationTimestamp,SCRIPT:.spec.template.spec.containers[0].command[2],ACTIVE:.status.active,SUCCEEDED:.status.succeeded'
+  
+  # the last writes to the CronJob: the work agent's revert and when it happened
+  kubectl --context edge-1 -n ursa-namespace-template get cronjob ursa-cronjob-basic --show-managed-fields \
+    -o jsonpath='{range .metadata.managedFields[*]}{.manager} {.operation} {.time}{"\n"}{end}'
+  
+  # the Work for the CronJob
+  WORK=$(kubectl --context its1 -n edge-1 get manifestworks \
+    -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="CronJob")]}{.metadata.name}{end}')
+  kubectl --context its1 -n edge-1 get manifestwork $WORK \
+    -o jsonpath='{range .status.conditions[*]}Work status for edge-1: {.type}={.status} {.message}{"\n"}{end}'
+
+  The CronJob's script is `echo ok` again, and the work agent's revert is its last write (`work-agent Update` at 17:19:54Z = 11:19:54 local, 3 min 47 s after the change), but the Job with `sleep infinity` is still active, `lastScheduleTime` is 17:17:00Z (no run has been scheduled since that Job), and `lastSuccessfulTime` is 17:16:03Z, from before the change. The Work reports `Applied=True` and `Available=True`. The watch above shows the same state through 11:26:28: no Job has run the WDS's script since 11:16.
+
+Step 8 — Clean up
+-----------------
+  Stop the watch (Ctrl-C), then:
+  kubectl --context wds1 delete -f cronjob_policy.yaml -f cronjob_seed.yaml
+
