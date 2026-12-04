@@ -1,0 +1,16 @@
+# A Pod bound (spec.nodeName) to a node that does not exist on the members.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: km-repro
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: km-pinned-pod
+  namespace: km-repro
+spec:
+  nodeName: no-such-node
+  containers:
+  - name: web
+    image: nginx:alpine

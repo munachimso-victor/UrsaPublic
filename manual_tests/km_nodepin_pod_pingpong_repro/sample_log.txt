@@ -1,0 +1,86 @@
+######## pingpong  2026-12-04 07:23:47
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    4h56m
+member2   v1.36.1   Pull   True    4h56m
+
+07:23:47
+$ kubectl --context karmada-apiserver apply -f seed.yaml
+namespace/km-repro created
+pod/km-pinned-pod created
+
+$ kubectl --context karmada-apiserver apply -f policy.yaml
+propagationpolicy.policy.karmada.io/km-pinned-repro created
+
+07:23:48  Error from server (NotFound): pods "km-pinned-pod" not found
+07:23:53  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:23:58  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:03  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:08  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:14  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:19  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:24  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:29  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:34  uid=49dc2392-167c-4585-9921-b7d6b078f74b phase=Pending deletionTimestamp=
+07:24:39  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:24:44  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:24:49  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:24:54  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:24:59  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:25:05  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:25:10  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:25:15  uid=1788cfa5-0603-48f5-8fdf-e406c6d7ca9a phase=Pending deletionTimestamp=
+07:25:20  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:25  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:30  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:35  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:40  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:45  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:50  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:25:56  uid=278b1ce4-920f-41b6-97fc-26ffbf39ff30 phase=Pending deletionTimestamp=
+07:26:01  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:06  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:11  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:16  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:21  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:26  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:31  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:36  uid=a32b4568-3425-415c-b809-b9ae8c601c80 phase=Pending deletionTimestamp=
+07:26:41  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:26:46  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:26:52  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:26:57  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:27:02  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:27:07  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:27:12  uid=2dc5a80c-567d-4c96-b171-5a118d6e6bd3 phase=Pending deletionTimestamp=
+07:27:17  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+07:27:22  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+07:27:27  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+07:27:32  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+07:27:37  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+07:27:43  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+07:27:48  uid=22e9df17-3207-41c8-a053-c61883e530e8 phase=Pending deletionTimestamp=
+$ kubectl --context kind-member1 -n km-repro get events --field-selector involvedObject.name=km-pinned-pod --sort-by=.lastTimestamp | tail -8
+No resources found in km-repro namespace.
+
+$ kubectl --context kind-member1 -n karmada-system logs deploy/karmada-agent | grep km-pinned-pod | tail -5
+I1204 13:27:17.402524       1 work_status_controller.go:234] "Reflecting resource status to Work." kind="Pod" resource="km-repro/km-pinned-pod" namespace="karmada-es-member1" name="km-pinned-pod-7b84f5f964"
+I1204 13:27:17.402508       1 recorder.go:116] "Successfully applied resource(km-repro/km-pinned-pod) to cluster member1" logger="events" type="Normal" object={"kind":"Pod","namespace":"km-repro","name":"km-pinned-pod","uid":"fe3b335c-d643-4824-bbe1-c290d158b0bd","apiVersion":"v1"} reason="SyncSucceed"
+I1204 13:27:17.402758       1 recorder.go:116] "Reflect status for object(Pod/km-repro/km-pinned-pod) succeed." logger="events" type="Normal" object={"kind":"Work","namespace":"karmada-es-member1","name":"km-pinned-pod-7b84f5f964","uid":"f62fff0f-21c7-44f1-9e9b-f3d056b59616","apiVersion":"work.karmada.io/v1alpha1","resourceVersion":"54745"} reason="ReflectStatusSucceed"
+I1204 13:27:17.403114       1 recorder.go:116] "Interpret health of object(Pod/km-repro/km-pinned-pod) as unhealthy." logger="events" type="Normal" object={"kind":"Work","namespace":"karmada-es-member1","name":"km-pinned-pod-7b84f5f964","uid":"f62fff0f-21c7-44f1-9e9b-f3d056b59616","apiVersion":"work.karmada.io/v1alpha1","resourceVersion":"54745"} reason="InterpretHealthSucceed"
+I1204 13:27:17.403405       1 recorder.go:116] "Sync work(karmada-es-member1/km-pinned-pod-7b84f5f964) to cluster(member1) successful." logger="events" type="Normal" object={"kind":"Work","namespace":"karmada-es-member1","name":"km-pinned-pod-7b84f5f964","uid":"f62fff0f-21c7-44f1-9e9b-f3d056b59616","apiVersion":"work.karmada.io/v1alpha1","resourceVersion":"54745"} reason="SyncSucceed"
+
+$ works Pod
+karmada-es-member1 km-pinned-pod-7b84f5f964  Dispatching=True Work is being dispatched to member clusters. | Applied=True Manifest has been successfully applied | 
+karmada-es-member2 km-pinned-pod-7b84f5f964  Dispatching=True Work is being dispatched to member clusters. | Applied=True Manifest has been successfully applied | 
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml
+propagationpolicy.policy.karmada.io "km-pinned-repro" deleted from km-repro namespace
+
+$ kubectl --context karmada-apiserver -n km-repro delete pod km-pinned-pod --grace-period=0 --force
+Warning: Immediate deletion does not wait for confirmation that the running resource has been terminated. The resource may continue to run on the cluster indefinitely.
+pod "km-pinned-pod" force deleted from km-repro namespace
+
