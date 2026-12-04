@@ -1,0 +1,203 @@
+######## sa  2026-12-04 07:17:17
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    4h50m
+member2   v1.36.1   Pull   True    4h50m
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml
+namespace/km-repro created
+secret/secret-a created
+secret/secret-b created
+serviceaccount/km-sa created
+
+$ kubectl --context karmada-apiserver apply -f policy.yaml
+propagationpolicy.policy.karmada.io/km-sa-repro created
+
+$ kubectl --context kind-member1 wait --for=create -n km-repro sa/km-sa --timeout=120s
+serviceaccount/km-sa condition met
+
+$ kubectl --context kind-member1 -n km-repro get sa km-sa -o jsonpath='{.secrets}{"\n"}'
+[{"name":"secret-a"}]
+
+== step 3: update
+07:17:20
+$ kubectl --context karmada-apiserver -n km-repro patch sa km-sa --type=merge -p '{"metadata":{"labels":{"step":"update"}},"secrets":[{"name":"secret-a"},{"name":"secret-b"},{}]}'
+serviceaccount/km-sa patched
+
+$ kubectl --context karmada-apiserver -n km-repro get sa km-sa -o jsonpath='{.metadata.labels}  {.secrets}{"\n"}'
+{"propagationpolicy.karmada.io/permanent-id":"0112dfc3-519d-41a5-b1b0-156746ab75be","step":"update"}  [{"name":"secret-a"},{"name":"secret-b"},{}]
+
+$ kubectl --context kind-member1 -n km-repro get sa km-sa -o jsonpath='{.metadata.labels}  {.secrets}{"\n"}'
+{"karmada.io/managed":"true","propagationpolicy.karmada.io/permanent-id":"0112dfc3-519d-41a5-b1b0-156746ab75be","resourcebinding.karmada.io/permanent-id":"416abc29-eecb-40ed-bfab-2320fd232a8e","work.karmada.io/permanent-id":"122fc1b2-9ec4-46db-a15a-2077fb49dc82"}  [{"name":"secret-a"}]
+
+$ works ServiceAccount
+karmada-es-member1 km-sa-57684ddc7f  Dispatching=True Work is being dispatched to member clusters. | Applied=True Manifest has been successfully applied | 
+karmada-es-member2 km-sa-57684ddc7f  Dispatching=True Work is being dispatched to member clusters. | Applied=True Manifest has been successfully applied | 
+
+$ kubectl --context kind-member1 -n karmada-system logs deploy/karmada-agent | grep -m2 -B2 -A12 'interface conversion'
+
+$ kubectl --context kind-karmada-host -n karmada-system logs deploy/karmada-controller-manager | grep -m2 -B2 -A12 'interface conversion'
+I1204 13:17:20.289928       1 recorder.go:116] "Apply policy(km-repro/km-sa-repro) succeed" logger="events" type="Normal" object={"kind":"ServiceAccount","namespace":"km-repro","name":"km-sa","uid":"2577a8ce-9726-44b3-9c1f-48ddf197c92b","apiVersion":"v1","resourceVersion":"52201"} reason="ApplyPolicySucceed"
+I1204 13:17:20.290456       1 workstatus.go:91] New aggregatedStatuses are equal with old ResourceBinding(km-repro/km-sa-serviceaccount) AggregatedStatus, no update required.
+E1204 13:17:20.291007       1 runtime.go:144] "Observed a panic" panic="interface conversion: interface {} is nil, not string" panicGoValue="&runtime.TypeAssertionError{_interface:(*abi.Type)(0x251fd60), concrete:(*abi.Type)(nil), asserted:(*abi.Type)(0x23ee5a0), missingMethod:\"\"}" stacktrace=<
+	goroutine 1336 [running]:
+	k8s.io/apimachinery/pkg/util/runtime.logPanic({0x2e86b90, 0x2b05ac1dd200}, {0x25c4800, 0x2b05ac59c180})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:134 +0xbc
+	sigs.k8s.io/controller-runtime/pkg/internal/controller.(*Controller[...]).Reconcile.func1()
+		/home/runner/work/karmada/karmada/vendor/sigs.k8s.io/controller-runtime/pkg/internal/controller/controller.go:201 +0x103
+	panic({0x25c4800?, 0x2b05ac59c180?})
+		/opt/hostedtoolcache/go/1.26.7/x64/src/runtime/panic.go:860 +0x13a
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.removeServiceAccountIrrelevantField(0x2b05aad800d8)
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:177 +0x33e
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.RemoveIrrelevantFields(0x2b05aad800d8, {0x2b05ac5a7050, 0x1, 0x2a189b9?})
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:84 +0x8a4
+	github.com/karmada-io/karmada/pkg/controllers/ctrlutil.CreateOrUpdateWork({0x2e86b90, _}, {_, _}, {{0x2b05abd4aae0, 0x10}, {0x0, 0x0}, {0x2b05ac1cc900, 0x12}, ...}, ...)
+--
+		/home/runner/work/karmada/karmada/vendor/sigs.k8s.io/controller-runtime/pkg/internal/controller/controller.go:308 +0x26b
+ >
+E1204 13:17:20.291113       1 controller.go:494] "Reconciler error" err="panic: interface conversion: interface {} is nil, not string [recovered]" controller="binding-controller" controllerGroup="work.karmada.io" controllerKind="ResourceBinding" ResourceBinding="km-repro/km-sa-serviceaccount" namespace="km-repro" name="km-sa-serviceaccount" reconcileID="daecafd0-2022-41fa-b8a2-a60c5225d8fa"
+E1204 13:17:20.297201       1 runtime.go:144] "Observed a panic" panic="interface conversion: interface {} is nil, not string" panicGoValue="&runtime.TypeAssertionError{_interface:(*abi.Type)(0x251fd60), concrete:(*abi.Type)(nil), asserted:(*abi.Type)(0x23ee5a0), missingMethod:\"\"}" stacktrace=<
+	goroutine 1337 [running]:
+	k8s.io/apimachinery/pkg/util/runtime.logPanic({0x2e86b90, 0x2b05ac0b19e0}, {0x25c4800, 0x2b05ac0d2930})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:134 +0xbc
+	sigs.k8s.io/controller-runtime/pkg/internal/controller.(*Controller[...]).Reconcile.func1()
+		/home/runner/work/karmada/karmada/vendor/sigs.k8s.io/controller-runtime/pkg/internal/controller/controller.go:201 +0x103
+	panic({0x25c4800?, 0x2b05ac0d2930?})
+		/opt/hostedtoolcache/go/1.26.7/x64/src/runtime/panic.go:860 +0x13a
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.removeServiceAccountIrrelevantField(0x2b05aae873b0)
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:177 +0x33e
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.RemoveIrrelevantFields(0x2b05aae873b0, {0x2b05ac5a3050, 0x1, 0x2a189b9?})
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:84 +0x8a4
+
+$ kubectl --context kind-karmada-host -n karmada-system logs deploy/karmada-webhook | grep -m2 -B2 -A12 'interface conversion'
+
+== step 4: re-create
+07:18:20
+$ kubectl --context karmada-apiserver -n km-repro delete sa km-sa
+serviceaccount "km-sa" deleted from km-repro namespace
+
+$ kubectl --context karmada-apiserver apply -f sa_nameless.yaml
+serviceaccount/km-sa created
+
+$ kubectl --context karmada-apiserver -n km-repro get sa km-sa
+NAME    AGE
+km-sa   60s
+
+$ kubectl --context kind-member1 -n km-repro get sa km-sa
+Error from server (NotFound): serviceaccounts "km-sa" not found
+
+$ kubectl --context kind-member2 -n km-repro get sa km-sa
+Error from server (NotFound): serviceaccounts "km-sa" not found
+
+$ works ServiceAccount
+
+$ kubectl --context kind-karmada-host -n karmada-system logs deploy/karmada-controller-manager --since=3m | grep -m2 -B2 -A12 'interface conversion'
+I1204 13:17:20.289928       1 recorder.go:116] "Apply policy(km-repro/km-sa-repro) succeed" logger="events" type="Normal" object={"kind":"ServiceAccount","namespace":"km-repro","name":"km-sa","uid":"2577a8ce-9726-44b3-9c1f-48ddf197c92b","apiVersion":"v1","resourceVersion":"52201"} reason="ApplyPolicySucceed"
+I1204 13:17:20.290456       1 workstatus.go:91] New aggregatedStatuses are equal with old ResourceBinding(km-repro/km-sa-serviceaccount) AggregatedStatus, no update required.
+E1204 13:17:20.291007       1 runtime.go:144] "Observed a panic" panic="interface conversion: interface {} is nil, not string" panicGoValue="&runtime.TypeAssertionError{_interface:(*abi.Type)(0x251fd60), concrete:(*abi.Type)(nil), asserted:(*abi.Type)(0x23ee5a0), missingMethod:\"\"}" stacktrace=<
+	goroutine 1336 [running]:
+	k8s.io/apimachinery/pkg/util/runtime.logPanic({0x2e86b90, 0x2b05ac1dd200}, {0x25c4800, 0x2b05ac59c180})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:134 +0xbc
+	sigs.k8s.io/controller-runtime/pkg/internal/controller.(*Controller[...]).Reconcile.func1()
+		/home/runner/work/karmada/karmada/vendor/sigs.k8s.io/controller-runtime/pkg/internal/controller/controller.go:201 +0x103
+	panic({0x25c4800?, 0x2b05ac59c180?})
+		/opt/hostedtoolcache/go/1.26.7/x64/src/runtime/panic.go:860 +0x13a
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.removeServiceAccountIrrelevantField(0x2b05aad800d8)
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:177 +0x33e
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.RemoveIrrelevantFields(0x2b05aad800d8, {0x2b05ac5a7050, 0x1, 0x2a189b9?})
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:84 +0x8a4
+	github.com/karmada-io/karmada/pkg/controllers/ctrlutil.CreateOrUpdateWork({0x2e86b90, _}, {_, _}, {{0x2b05abd4aae0, 0x10}, {0x0, 0x0}, {0x2b05ac1cc900, 0x12}, ...}, ...)
+--
+		/home/runner/work/karmada/karmada/vendor/sigs.k8s.io/controller-runtime/pkg/internal/controller/controller.go:308 +0x26b
+ >
+E1204 13:17:20.291113       1 controller.go:494] "Reconciler error" err="panic: interface conversion: interface {} is nil, not string [recovered]" controller="binding-controller" controllerGroup="work.karmada.io" controllerKind="ResourceBinding" ResourceBinding="km-repro/km-sa-serviceaccount" namespace="km-repro" name="km-sa-serviceaccount" reconcileID="daecafd0-2022-41fa-b8a2-a60c5225d8fa"
+E1204 13:17:20.297201       1 runtime.go:144] "Observed a panic" panic="interface conversion: interface {} is nil, not string" panicGoValue="&runtime.TypeAssertionError{_interface:(*abi.Type)(0x251fd60), concrete:(*abi.Type)(nil), asserted:(*abi.Type)(0x23ee5a0), missingMethod:\"\"}" stacktrace=<
+	goroutine 1337 [running]:
+	k8s.io/apimachinery/pkg/util/runtime.logPanic({0x2e86b90, 0x2b05ac0b19e0}, {0x25c4800, 0x2b05ac0d2930})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:134 +0xbc
+	sigs.k8s.io/controller-runtime/pkg/internal/controller.(*Controller[...]).Reconcile.func1()
+		/home/runner/work/karmada/karmada/vendor/sigs.k8s.io/controller-runtime/pkg/internal/controller/controller.go:201 +0x103
+	panic({0x25c4800?, 0x2b05ac0d2930?})
+		/opt/hostedtoolcache/go/1.26.7/x64/src/runtime/panic.go:860 +0x13a
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.removeServiceAccountIrrelevantField(0x2b05aae873b0)
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:177 +0x33e
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.RemoveIrrelevantFields(0x2b05aae873b0, {0x2b05ac5a3050, 0x1, 0x2a189b9?})
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:84 +0x8a4
+
+$ kubectl --context kind-karmada-host -n karmada-system logs deploy/karmada-webhook --since=3m | grep -m2 -B2 -A12 'interface conversion'
+
+$ kubectl --context karmada-apiserver -n km-repro get resourcebinding -o wide
+NAME                   SCHEDULED   FULLYAPPLIED   AGE
+km-sa-serviceaccount   True                       61s
+secret-a-secret        True        True           2m4s
+secret-b-secret        True        True           2m4s
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml --ignore-not-found
+propagationpolicy.policy.karmada.io "km-sa-repro" deleted from km-repro namespace
+namespace "km-repro" deleted
+secret "secret-a" deleted from km-repro namespace
+secret "secret-b" deleted from km-repro namespace
+serviceaccount "km-sa" deleted from km-repro namespace
+
+
+######## edit on a member (issue step 4/5)  2026-12-04 18:32 UTC, same setup
+$ kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+namespace/km-repro created
+secret/secret-a created
+secret/secret-b created
+serviceaccount/km-sa created
+propagationpolicy.policy.karmada.io/km-sa-repro created
+$ kubectl --context kind-member1 wait --for=create -n km-repro sa/km-sa --timeout=120s
+serviceaccount/km-sa condition met
+$ kubectl --context kind-member1 -n km-repro patch sa km-sa --type=merge -p '{"secrets":[{"name":"secret-a"},{"name":null}]}'
+serviceaccount/km-sa patched
+(sleep 60)
+$ kubectl --context karmada-apiserver -n km-repro label sa km-sa step=hub-update
+serviceaccount/km-sa labeled
+(sleep 60)
+$ kubectl --context kind-member1 -n km-repro get sa km-sa -o jsonpath='member1: {.metadata.labels.step} {.secrets}{"\n"}'
+member1:  [{"name":"secret-a"},{}]
+$ kubectl --context kind-member2 -n km-repro get sa km-sa -o jsonpath='member2: {.metadata.labels.step} {.secrets}{"\n"}'
+member2: hub-update [{"name":"secret-a"}]
+$ kubectl --context karmada-apiserver get work -A -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="ServiceAccount")]}{.metadata.namespace} {range .status.conditions[*]}{.type}={.status} {end}{"\n"}{end}'
+karmada-es-member1 Dispatching=True Applied=True
+karmada-es-member2 Dispatching=True Applied=True
+
+karmada-agent on member1: restarted at 18:32:23 (crash at the edit; panic in its previous log), then 30 panics in
+retainSecretsField in its current log. Log excerpts (previous container, then current):
+--- previous:
+E1204 18:32:20.724651       1 runtime.go:144] "Observed a panic" panic="interface conversion: interface {} is nil, not string" panicGoValue="&runtime.TypeAssertionError{_interface:(*abi.Type)(0x2345cc0), concrete:(*abi.Type)(nil), asserted:(*abi.Type)(0x221c320), missingMethod:\"\"}" stacktrace=<
+	goroutine 3395 [running]:
+	k8s.io/apimachinery/pkg/util/runtime.logPanic({0x2a79eb0, 0x43f4320}, {0x23e5980, 0x17c6f4fbf080})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:134 +0xbc
+	k8s.io/apimachinery/pkg/util/runtime.handleCrash({0x2a79eb0, 0x43f4320}, {0x23e5980, 0x17c6f4fbf080}, {0x0, 0x0, 0x2?})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:109 +0x116
+	k8s.io/apimachinery/pkg/util/runtime.HandleCrashWithLogger({{0x2a85930?, 0x17c6f4b841c0?}, 0x17c6f4d44890?}, {0x0, 0x0, 0x0})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:93 +0x10f
+	panic({0x23e5980?, 0x17c6f4fbf080?})
+		/opt/hostedtoolcache/go/1.26.7/x64/src/runtime/panic.go:860 +0x13a
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.removeServiceAccountIrrelevantField(0x17c6f47803d0)
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:177 +0x33e
+	github.com/karmada-io/karmada/pkg/resourceinterpreter/default/native/prune.RemoveIrrelevantFields(0x17c6f47803d0, {0x17c6f4d44d78, 0x1, 0x2aabfb0?})
+		/home/runner/work/karmada/karmada/pkg/resourceinterpreter/default/native/prune/prune.go:84 +0x8a4
+	github.com/karmada-io/karmada/pkg/controllers/execution.(*Controller).onUpdate(0x17c6f42fed80, {0x27f9160?, 0x17c6f4202970?}, {0x27f9160, 0x17c6f4050708})
+		/home/runner/work/karmada/karmada/pkg/controllers/execution/execution_controller.go:574 +0x611
+	k8s.io/client-go/tools/cache.ResourceEventHandlerDetailedFuncs.OnUpdate(...)
+--- current:
+E1204 18:32:40.839061       1 runtime.go:144] "Observed a panic" panic="interface conversion: interface {} is nil, not string" panicGoValue="&runtime.TypeAssertionError{_interface:(*abi.Type)(0x2345cc0), concrete:(*abi.Type)(nil), asserted:(*abi.Type)(0x221c320), missingMethod:\"\"}" stacktrace=<
+	goroutine 467 [running]:
+	k8s.io/apimachinery/pkg/util/runtime.logPanic({0x2a79eb0, 0x43f4320}, {0x23e5980, 0x1b2c3a353c20})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:134 +0xbc
+	k8s.io/apimachinery/pkg/util/runtime.handleCrash({0x2a79eb0, 0x43f4320}, {0x23e5980, 0x1b2c3a353c20}, {0x1b2c3a0de9e8, 0x0, 0x50000024ba601?})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:109 +0x116
+	k8s.io/apimachinery/pkg/util/runtime.HandleCrash({0x0, 0x0, 0x1b2c3a1634a0?})
+		/home/runner/work/karmada/karmada/vendor/k8s.io/apimachinery/pkg/util/runtime/runtime.go:66 +0x175
+	panic({0x23e5980?, 0x1b2c3a353c20?})
+		/opt/hostedtoolcache/go/1.26.7/x64/src/runtime/panic.go:860 +0x13a
+	github.com/karmada-io/karmada/pkg/util/lifted.retainSecretsField(0x1b2c3a71c038, 0x1b2c3a71c050, {0x2810b5d, 0x7})
+		/home/runner/work/karmada/karmada/pkg/util/lifted/retain.go:136 +0x69b
+	github.com/karmada-io/karmada/pkg/util/lifted.RetainServiceAccountFields(0x1b2c3a71c038, 0x1b2c3a71c050)
+--- current panic count: 30

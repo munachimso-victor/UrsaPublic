@@ -1,0 +1,19 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata:
+  name: km-sa-repro
+  namespace: km-repro
+spec:
+  resourceSelectors:
+  - apiVersion: v1
+    kind: ServiceAccount
+    name: km-sa
+  - apiVersion: v1
+    kind: Secret
+    name: secret-a
+  - apiVersion: v1
+    kind: Secret
+    name: secret-b
+  placement:
+    clusterAffinity:
+      clusterNames: [member1, member2]

@@ -1,0 +1,10 @@
+# The same ServiceAccount with a secrets[] entry that has no name. The API server accepts it
+# (ObjectReference.name is optional); `name: null` and `name: ""` are both stored as {}.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: km-sa
+  namespace: km-repro
+secrets:
+- name: secret-a
+- {}

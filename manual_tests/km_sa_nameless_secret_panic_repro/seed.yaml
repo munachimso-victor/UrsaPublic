@@ -1,0 +1,31 @@
+# A Namespace, two Secrets and a ServiceAccount that lists the first Secret.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: km-repro
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: secret-a
+  namespace: km-repro
+type: Opaque
+stringData:
+  token: repro-a
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: secret-b
+  namespace: km-repro
+type: Opaque
+stringData:
+  token: repro-b
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: km-sa
+  namespace: km-repro
+secrets:
+- name: secret-a
