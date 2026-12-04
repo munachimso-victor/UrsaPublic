@@ -1,0 +1,13 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata:
+  name: km-pod-repro
+  namespace: km-repro
+spec:
+  resourceSelectors:
+  - apiVersion: v1
+    kind: Pod
+    name: km-pod
+  placement:
+    clusterAffinity:
+      clusterNames: [member1, member2]

@@ -1,0 +1,97 @@
+######## recreate  2026-12-04 07:20:20
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    4h53m
+member2   v1.36.1   Pull   True    4h53m
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml
+namespace/km-repro created
+pod/km-pod created
+
+$ kubectl --context karmada-apiserver apply -f policy.yaml
+propagationpolicy.policy.karmada.io/km-pod-repro created
+
+$ kubectl --context kind-member1 -n km-repro wait --for=condition=Ready pod/km-pod --timeout=300s
+Error from server (NotFound): pods "km-pod" not found
+
+== step 4: delete + create
+07:20:21
+07:20:21  Error from server (NotFound): pods "km-pod" not found
+07:20:23  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.36 deletionTimestamp=
+$ kubectl --context karmada-apiserver -n km-repro delete pod km-pod
+pod "km-pod" deleted from km-repro namespace
+
+$ kubectl --context karmada-apiserver apply -f pod_v2.yaml
+pod/km-pod created
+
+07:20:25  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.36 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:27  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:29  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:31  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:33  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:36  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:38  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:40  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:42  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:44  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:46  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:48  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:50  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:52  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:54  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:57  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:20:59  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:01  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:03  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:05  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:07  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:09  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:11  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:13  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:15  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:18  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:20  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:22  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:24  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:26  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:28  uid=d26ec5fa-4cf1-47b9-9aee-512c9e705ac2 image=busybox:1.37 deletionTimestamp=2026-12-04T13:21:25Z
+07:21:30  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:32  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:34  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:36  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:39  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:41  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:43  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:45  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:47  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:49  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:51  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:53  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:55  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:21:57  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:00  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:02  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:04  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:06  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:08  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:10  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:12  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:14  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:16  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:18  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:21  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:23  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+07:22:25  uid=d4da3bdb-7cb1-4934-aab4-6678db34ad0e image=busybox:1.37 deletionTimestamp=
+$ kubectl --context kind-member1 -n km-repro get pod km-pod -o wide
+NAME     READY   STATUS    RESTARTS   AGE   IP           NODE                    NOMINATED NODE   READINESS GATES
+km-pod   1/1     Running   0          58s   10.244.0.7   member1-control-plane   <none>           <none>
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml --ignore-not-found --grace-period=0 --force
+Warning: Immediate deletion does not wait for confirmation that the running resource has been terminated. The resource may continue to run on the cluster indefinitely.
+propagationpolicy.policy.karmada.io "km-pod-repro" force deleted from km-repro namespace
+namespace "km-repro" force deleted
+pod "km-pod" force deleted from km-repro namespace
+
