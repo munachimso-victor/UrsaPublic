@@ -1,0 +1,13 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata:
+  name: km-pvc-repro
+  namespace: km-repro
+spec:
+  resourceSelectors:
+  - apiVersion: v1
+    kind: PersistentVolumeClaim
+    name: km-pvc
+  placement:
+    clusterAffinity:
+      clusterNames: [member1, member2]

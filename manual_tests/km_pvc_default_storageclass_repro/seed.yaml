@@ -1,0 +1,17 @@
+# A PersistentVolumeClaim without storageClassName. Each member's DefaultStorageClass admission fills it in
+# (Kind: "standard"); the Karmada API server has no StorageClass, so there it stays unset.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: km-repro
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: km-pvc
+  namespace: km-repro
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi

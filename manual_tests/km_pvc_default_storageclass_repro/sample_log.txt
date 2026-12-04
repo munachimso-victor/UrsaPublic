@@ -1,0 +1,129 @@
+######## pvc  2026-12-04 07:19:35
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    4h52m
+member2   v1.36.1   Pull   True    4h52m
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml
+namespace/km-repro created
+persistentvolumeclaim/km-pvc created
+
+$ kubectl --context karmada-apiserver apply -f policy.yaml
+propagationpolicy.policy.karmada.io/km-pvc-repro created
+
+$ kubectl --context kind-member1 wait --for=create -n km-repro pvc/km-pvc --timeout=120s
+persistentvolumeclaim/km-pvc condition met
+
+$ kubectl --context karmada-apiserver -n km-repro get pvc km-pvc -o jsonpath='karmada: storageClassName={.spec.storageClassName}{"\n"}'
+karmada: storageClassName=
+
+$ kubectl --context kind-member1 -n km-repro get pvc km-pvc -o jsonpath='member1: storageClassName={.spec.storageClassName}{"\n"}'
+member1: storageClassName=standard
+
+== step 3: label
+07:19:37
+$ kubectl --context karmada-apiserver -n km-repro label pvc km-pvc step=update
+persistentvolumeclaim/km-pvc labeled
+
+$ kubectl --context kind-member1 -n km-repro get pvc km-pvc --show-labels
+NAME     STATUS    VOLUME   CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE   LABELS
+km-pvc   Pending                                      standard       <unset>                 31s   karmada.io/managed=true,propagationpolicy.karmada.io/permanent-id=59f5521f-af1f-4e4d-ac40-f635c055c7ec,resourcebinding.karmada.io/permanent-id=bda787f5-634b-4ba1-9fae-b4db19723c46,work.karmada.io/permanent-id=d58f4959-c4b7-4cd9-9f4a-44631ca39143
+
+$ works PersistentVolumeClaim
+karmada-es-member1 km-pvc-5467bd6c89  Dispatching=True Work is being dispatched to member clusters. | Applied=False Failed to apply all manifests (0/1): PersistentVolumeClaim "km-pvc" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims
+@@ -10,7 +10,7 @@
+   }
+  },
+  "VolumeName": "",
+- "StorageClassName": "standard",
++ "StorageClassName": null,
+  "VolumeMode": "Filesystem",
+  "DataSource": null,
+  "DataSourceRef": null,
+ | 
+karmada-es-member2 km-pvc-5467bd6c89  Dispatching=True Work is being dispatched to member clusters. | Applied=False Failed to apply all manifests (0/1): PersistentVolumeClaim "km-pvc" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims
+@@ -10,7 +10,7 @@
+   }
+  },
+  "VolumeName": "",
+- "StorageClassName": "standard",
++ "StorageClassName": null,
+  "VolumeMode": "Filesystem",
+  "DataSource": null,
+  "DataSourceRef": null,
+ | 
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml --ignore-not-found
+propagationpolicy.policy.karmada.io "km-pvc-repro" deleted from km-repro namespace
+namespace "km-repro" deleted
+persistentvolumeclaim "km-pvc" deleted from km-repro namespace
+
+
+######## hub update (issue steps 1-2)  2026-12-04 19:18:45 UTC
+$ kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+namespace/km-repro created
+persistentvolumeclaim/km-pvc created
+propagationpolicy.policy.karmada.io/km-pvc-repro created
+$ kubectl --context kind-member1 wait --for=create -n km-repro pvc/km-pvc --timeout=120s
+persistentvolumeclaim/km-pvc condition met
+$ kubectl --context kind-member1 -n km-repro get pvc km-pvc -o jsonpath='member1: storageClassName={.spec.storageClassName}{"\n"}'
+member1: storageClassName=standard
+$ kubectl --context karmada-apiserver -n km-repro label pvc km-pvc step=update
+persistentvolumeclaim/km-pvc labeled
+(sleep 30)
+$ kubectl --context kind-member1 -n km-repro get pvc km-pvc -o jsonpath='member1: step={.metadata.labels.step}{"\n"}'
+member1: step=
+$ kubectl --context karmada-apiserver get work -A -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="PersistentVolumeClaim")]}{.metadata.namespace} {range .status.conditions[*]}{.type}={.status} {.message} {end}{"\n"}{end}'
+karmada-es-member1 Dispatching=True Work is being dispatched to member clusters. Applied=False Failed to apply all manifests (0/1): PersistentVolumeClaim "km-pvc" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims
+@@ -10,7 +10,7 @@
+   }
+  },
+  "VolumeName": "",
+- "StorageClassName": "standard",
++ "StorageClassName": null,
+  "VolumeMode": "Filesystem",
+  "DataSource": null,
+  "DataSourceRef": null,
+ 
+karmada-es-member2 Dispatching=True Work is being dispatched to member clusters. Applied=False Failed to apply all manifests (0/1): PersistentVolumeClaim "km-pvc" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims
+@@ -10,7 +10,7 @@
+   }
+  },
+  "VolumeName": "",
+- "StorageClassName": "standard",
++ "StorageClassName": null,
+  "VolumeMode": "Filesystem",
+  "DataSource": null,
+  "DataSourceRef": null,
+ 
+
+######## change on a member (issue step 3)  2026-12-04 19:16 UTC, fresh PVC
+$ kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+namespace/km-repro created
+persistentvolumeclaim/km-pvc created
+propagationpolicy.policy.karmada.io/km-pvc-repro created
+$ kubectl --context kind-member1 wait --for=create -n km-repro pvc/km-pvc --timeout=120s
+persistentvolumeclaim/km-pvc condition met
+$ kubectl --context kind-member1 -n km-repro label pvc km-pvc edited=on-member1
+persistentvolumeclaim/km-pvc labeled
+(sleep 60)
+$ kubectl --context kind-member1 -n km-repro get pvc km-pvc -o jsonpath='member1: edited={.metadata.labels.edited} storageClassName={.spec.storageClassName}{"\n"}'
+member1: edited=on-member1 storageClassName=standard
+$ kubectl --context karmada-apiserver get work -A -o jsonpath='{range .items[?(@.spec.workload.manifests[0].kind=="PersistentVolumeClaim")]}{.metadata.namespace} {range .status.conditions[*]}{.type}={.status} {.message} {end}{"\n"}{end}'
+karmada-es-member1 Dispatching=True Work is being dispatched to member clusters. Applied=False Failed to apply all manifests (0/1): PersistentVolumeClaim "km-pvc" is invalid: spec: Forbidden: spec is immutable after creation except resources.requests and volumeAttributesClassName for bound claims
+@@ -10,7 +10,7 @@
+   }
+  },
+  "VolumeName": "",
+- "StorageClassName": "standard",
++ "StorageClassName": null,
+  "VolumeMode": "Filesystem",
+  "DataSource": null,
+  "DataSourceRef": null,
+ 
+karmada-es-member2 Dispatching=True Work is being dispatched to member clusters. Applied=True Manifest has been successfully applied 
+
+######## no update at all (control)  2026-12-04 19:14 UTC: both Works Applied=True for 120 s, member1 storageClassName=standard
