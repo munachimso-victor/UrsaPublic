@@ -1,0 +1,44 @@
+######## undeletable  2026-12-04 07:28:05
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    5h1m
+member2   v1.36.1   Pull   True    5h
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml
+namespace/km-repro created
+pod/km-bound-pod created
+
+$ kubectl --context karmada-apiserver apply -f policy.yaml
+propagationpolicy.policy.karmada.io/km-bound-repro created
+
+$ kubectl --context kind-member1 -n km-repro wait --for=condition=Ready pod/km-bound-pod --timeout=300s
+Error from server (NotFound): pods "km-bound-pod" not found
+
+== step 3: delete
+07:28:06
+$ kubectl --context karmada-apiserver -n km-repro delete pod km-bound-pod --timeout=120s
+pod "km-bound-pod" deleted from km-repro namespace
+error: timed out waiting for the condition on pods/km-bound-pod
+
+07:33:06
+$ kubectl --context karmada-apiserver -n km-repro get pod km-bound-pod -o jsonpath='karmada: deletionTimestamp={.metadata.deletionTimestamp} gracePeriod={.metadata.deletionGracePeriodSeconds}{"\n"}'
+karmada: deletionTimestamp=2026-12-04T13:28:36Z gracePeriod=30
+
+$ kubectl --context karmada-apiserver -n km-repro get resourcebinding
+NAME               SCHEDULED   FULLYAPPLIED   AGE
+km-bound-pod-pod   True        True           5m
+
+$ kubectl --context kind-member1 -n km-repro get pod km-bound-pod
+NAME           READY   STATUS    RESTARTS   AGE
+km-bound-pod   1/1     Running   0          5m
+
+$ kubectl --context karmada-apiserver -n km-repro delete pod km-bound-pod --grace-period=0 --force
+Warning: Immediate deletion does not wait for confirmation that the running resource has been terminated. The resource may continue to run on the cluster indefinitely.
+pod "km-bound-pod" force deleted from km-repro namespace
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml
+propagationpolicy.policy.karmada.io "km-bound-repro" deleted from km-repro namespace
+

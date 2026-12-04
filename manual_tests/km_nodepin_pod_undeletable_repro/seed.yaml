@@ -1,0 +1,16 @@
+# A Pod bound (spec.nodeName) to member1's node, so it runs there.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: km-repro
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: km-bound-pod
+  namespace: km-repro
+spec:
+  nodeName: member1-control-plane
+  containers:
+  - name: web
+    image: nginx:alpine
