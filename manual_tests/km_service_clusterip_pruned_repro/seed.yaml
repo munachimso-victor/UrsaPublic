@@ -1,0 +1,18 @@
+# A Service with a user-chosen clusterIP (inside the 10.96.0.0/12 service range of the Karmada API server and of Kind).
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: km-repro
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: km-svc
+  namespace: km-repro
+spec:
+  clusterIP: 10.96.100.100
+  selector:
+    app: km-repro
+  ports:
+  - port: 80
+    targetPort: 80

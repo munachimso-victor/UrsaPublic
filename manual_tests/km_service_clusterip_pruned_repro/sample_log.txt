@@ -1,0 +1,29 @@
+######## service  2026-12-04 07:33:18
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    5h6m
+member2   v1.36.1   Pull   True    5h6m
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+namespace/km-repro created
+service/km-svc created
+propagationpolicy.policy.karmada.io/km-svc-repro created
+
+$ kubectl --context kind-member1 wait --for=create -n km-repro svc/km-svc --timeout=120s
+service/km-svc condition met
+
+karmada-apiserver: 10.96.100.100
+kind-member1: 10.96.166.219
+kind-member2: 10.96.39.187
+$ works Service
+karmada-es-member1 km-svc-64bd747d78  Dispatching=True Work is being dispatched to member clusters. | Applied=True Manifest has been successfully applied | 
+karmada-es-member2 km-svc-64bd747d78  Dispatching=True Work is being dispatched to member clusters. | Applied=True Manifest has been successfully applied | 
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml --ignore-not-found
+propagationpolicy.policy.karmada.io "km-svc-repro" deleted from km-repro namespace
+namespace "km-repro" deleted
+service "km-svc" deleted from km-repro namespace
+
