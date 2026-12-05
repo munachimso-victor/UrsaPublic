@@ -1,0 +1,114 @@
+# Ursa's webhook seed objects, copied verbatim from Ursa's resource catalog (Resources/resources_v5.yaml):
+# the namespace, a TLS Secret (a fixed self-signed test certificate + key, made once for testing), the webhook backend
+# (agnhost, Kubernetes' own e2e test image; its /add-label handler adds the label added-label=yes) and its Service, and
+# a MutatingWebhookConfiguration for Pod CREATE/UPDATE in namespaces labelled ursa-webhook=enabled, for Pods labelled
+# ursa-workload=webhook-victim, failurePolicy Fail, with the same certificate inline as caBundle.
+# All carry app.kubernetes.io/managed-by=ursa-testing. policy.yaml propagates them to member1 and member2.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ursa-webhook-namespace
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+    ursa-webhook: enabled
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: ursa-webhook-tls
+  namespace: ursa-webhook-namespace
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+type: kubernetes.io/tls
+data:
+  tls.crt: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUR2ekNDQXFlZ0F3SUJBZ0lVTGZTaVo3Z0d2NXhjdFBDTFBZdlhhcDAyU01nd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0dqRVlNQllHQTFVRUF3d1BkWEp6WVMxM1pXSm9iMjlyTFdOaE1CNFhEVEkyTVRBeE9UQTFNakl3TUZvWApEVE0yTVRBeE5qQTFNakl3TUZvd01qRXdNQzRHQTFVRUF3d25kWEp6WVMxM1pXSm9iMjlyTG5WeWMyRXRkMlZpCmFHOXZheTF1WVcxbGMzQmhZMlV1YzNaak1JSUJJakFOQmdrcWhraUc5dzBCQVFFRkFBT0NBUThBTUlJQkNnS0MKQVFFQXA4VW1EVWdPNmJ0eEVYbnMwT3FodFpZanNibk50TFlZU0U2Sk4yN29PRHZUQUI1RE1KMjBGc3F0YUdPZApGVjV6ZVFUWE4rVWFyVFkraXNybWo2YUl5RUpNajJQT3V0WFk5UnJNL3F6eTJvR1NUeWFMRkJWbTd4QjA4dnRQClFHTjJjTFhhK3JRS211emlBejh3VlZkTVl0TlZNbkVXbUlseitleXk5Um9GR2d3b0lBUHdYUFJYOUxUSGpOQUEKcms3a2I5QklTT1ZnTnk1N3JyWFk4UjJaWG9vVFByN2pjQ1RNczNwT01SWnB0bFlseG1xZlEzekVMNWFaT2V4YwpmM1ZKU1pQZ2FMRlFXM1MyWTBhZ29tUkVuQ0xINVBkTkl2MDlBK3Nianh2eFkrUVJhcW5uMDlYdWIrVkNhL3I2ClEvd2JUQ09MU1JYS1JDM2xsUDZjbEIwWXpRSURBUUFCbzRIa01JSGhNSUdlQmdOVkhSRUVnWll3Z1pPQ0RIVnkKYzJFdGQyVmlhRzl2YTRJamRYSnpZUzEzWldKb2IyOXJMblZ5YzJFdGQyVmlhRzl2YXkxdVlXMWxjM0JoWTJXQwpKM1Z5YzJFdGQyVmlhRzl2YXk1MWNuTmhMWGRsWW1odmIyc3RibUZ0WlhOd1lXTmxMbk4yWTRJMWRYSnpZUzEzClpXSm9iMjlyTG5WeWMyRXRkMlZpYUc5dmF5MXVZVzFsYzNCaFkyVXVjM1pqTG1Oc2RYTjBaWEl1Ykc5allXd3cKSFFZRFZSME9CQllFRkhHWG1NUitGZWZnaTJ5TDVXU0NzbGVUdi9QTk1COEdBMVVkSXdRWU1CYUFGSFllc2JmagpSYlU2bHBoTnFrSlo0eG9SR21qSU1BMEdDU3FHU0liM0RRRUJDd1VBQTRJQkFRQjN2L0RmNkN0K2gyR2xVT3NZCmlhbkw0dG9rZEMzRjBRdjBEUHZ5a3phcEtScmorNC92TTRjR0dtTkpzVTFNU3R1NmZHUDd4VEFKdWlyWFg5SnkKYUdsNElOOFFpYUR4dmNmdkQrR2YvM3NCU3czZW5JengwNWhNMVVWdDFXOE5YUHhNMVA2MDVlQWZlT2ExZEp5SApwV1VOK3d5N1hxK0NPeFpLalRvZjJKakszZWFNaGRSVElmTHdmWnNDM3h5R0MxdnY3cnhQUUFYOFIxek9nQ0IwCnFxVHhvR3UwZTBCY24xbHJTQnhQVEtYVG1mWTF5VU9iMEZPSDZiMFhBVWtBVE0ybzhBRGF6SUs2Z3owQk0yeGMKZUNtYWNycEJMQnFwM292MWNSNC9QWTBvbWx1aERVVkxkSVpUeXUrbDhiTnZOdHJ4aTFtNUJERVRDYTNuMFRqNwpLb2ZyCi0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+  tls.key: LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUV2QUlCQURBTkJna3Foa2lHOXcwQkFRRUZBQVNDQktZd2dnU2lBZ0VBQW9JQkFRQ254U1lOU0E3cHUzRVIKZWV6UTZxRzFsaU94dWMyMHRoaElUb2szYnVnNE85TUFIa013bmJRV3lxMW9ZNTBWWG5ONUJOYzM1UnF0Tmo2Swp5dWFQcG9qSVFreVBZODY2MWRqMUdzeityUExhZ1pKUEpvc1VGV2J2RUhUeSswOUFZM1p3dGRyNnRBcWE3T0lEClB6QlZWMHhpMDFVeWNSYVlpWFA1N0xMMUdnVWFEQ2dnQS9CYzlGZjB0TWVNMEFDdVR1UnYwRWhJNVdBM0xudXUKdGRqeEhabGVpaE0rdnVOd0pNeXplazR4Rm1tMlZpWEdhcDlEZk1RdmxwazU3RngvZFVsSmsrQm9zVkJiZExaagpScUNpWkVTY0lzZms5MDBpL1QwRDZ4dVBHL0ZqNUJGcXFlZlQxZTV2NVVKcit2cEQvQnRNSTR0SkZjcEVMZVdVCi9weVVIUmpOQWdNQkFBRUNnZjlrZDJrMWlPeFplL0RnUWwxcUJTK01qVjlha2FYanhCQngyZ0JicXVDS3RLc0oKOWRwUWR1VUI4RTkvWmZoOVFMN0VNUWxLWE9rdGRGRmNNSUhQcmJoMG9rc1ZNS3k4UzRDajNJTmlDeTJ1Q0xTYgo4blh1Ym9BZytoVjg4bklHRWlkNXQvTlJ6ZmRjbGkyNmp0cVBKUG9Bcm12NUVzbWpoUU0wZ014WFd5emNTdHE4ClJQOC9ydkRtdnpKS2Rkd0VNeFd2S0RYTUp5YUg0ZVBpZEF2ZUJHRmpCSGY4U3FDTXQxZVZSb21mQzRJWTJoMGgKeW96bldTYVdmSXlRQjhSVlUrQkREQTluc0NtVlNiR3hwOGF4WW8zQlFQUHI4NW16N25HZGRYelRlWTJFQ2M2dgpxOWJqdTVNdEJ4U25HWUJ5VE1aUzdYbEcwQWFPc21YQ0wxWnhqc0VDZ1lFQXZ6UkVaT3l3cXlpZXZXek01S0V2CmVXZXpGcEZqTWhKV0tnVDROcUJjQVh5cnFxY3hjYlluaGo2Q2wxSmhRR0s5SjZvZ0JDTEt0VTFIcVFNZ3RSNkYKb0RmdGxsRTl5Y3FhQUhkSWZPNXFtQ3MrNytCajZiMGV4bDk5N0ZYQUdkMkh6VTdFbEVnR2R3MUl4dUxnKzB3ZApVUnZpRGZGeXM3elJJdzlmcW45N25NRUNnWUVBNEovaDdibk1OOVdYc25IRWNZRTBEd0RNcnRrVHU4VmpYMmVrCnRzTk9wUSs4aFIzTS9wQmxCd1BuOXEyRGdwdXVYK3dDc0Y2VWRpMUlKdlpKN205cVd4VmNuRTNpenFnU1dYREQKSy9jazJpbFJCMVlEajdOSkppamMrUE84WWo1dmJseHd4VHdHQnpaWGxyckpzdlo2OEs4OWg5NU4yWFJmSU1jcwpqVW1YNHcwQ2dZRUFtV2V3L0J4ZXZtUlB3QUViL3M5SHpLc2pwNWFzTkk4N3JHamlVTW1tSjlkRDBCNW1jQ3BLCldjMnJid2M4V2JFZXZFVWxmTXdCUVNjb3VIUjIrSG50a2hkdE9xNGgyZFlBYXlGSStsczdFSzJaeUZHTE9BeHgKTlkyRjlXanpRSTFabUtKNjI5RlJ4cERVOUNVeGhzMlJzL0tnRXJuR1ltaTZqdHVWMExDSmw4RUNnWUJxVzJuSApmUnowSnY5djc2eGJMaGt2TFdxOU0yM0RqOS9Ra2F1TkdnY0g0dDZaalJXK1J6SiswdHVua2xyZG9jYzhCZXowCkE2UjZIRkM0bWc5QmhhR3ZSUHNYeTAwa0dyS3RoTlgwNEUyanVzSnlIY2tMNXBFeEwxSUowcWFWUWdqVEVaUVgKMzZiZkRWMEZzcVhFUmk3Si9iKzlzSVhkKzlyN0V6UEdKbDF6bFFLQmdRQ3g1aU5rYTRrdDZuczR1bjFiRnBqMQpubHdHWUQydW5MdWJKU3JxTDhlN0x4dTZnVmdGakNOeFg0NlBoa3MxYTIwb3N4Y215TkRWT2tMSmN3cjBLbWlICmhVb1JjUGtyTEZVdEl5aWhzL1g3bzBJRUorbzlDcXVUSFA2a3VLeXZ5bGo1eTZ2bHV3MUh4T0FhTVVjZytmbE4KeTdFaTZSTTdmSUZSV202WFRWTnFBQT09Ci0tLS0tRU5EIFBSSVZBVEUgS0VZLS0tLS0K
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ursa-webhook-server
+  namespace: ursa-webhook-namespace
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      ursa-workload: webhook-server
+  template:
+    metadata:
+      labels:
+        ursa-workload: webhook-server
+    spec:
+      containers:
+      - name: webhook
+        image: registry.k8s.io/e2e-test-images/agnhost:2.52
+        args:
+        - webhook
+        - --tls-cert-file=/certs/tls.crt
+        - --tls-private-key-file=/certs/tls.key
+        - --port=8443
+        ports:
+        - containerPort: 8443
+        volumeMounts:
+        - name: certs
+          mountPath: /certs
+          readOnly: true
+      volumes:
+      - name: certs
+        projected:
+          sources:
+          - secret:
+              name: ursa-webhook-tls
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ursa-webhook
+  namespace: ursa-webhook-namespace
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+spec:
+  selector:
+    ursa-workload: webhook-server
+  ports:
+  - port: 443
+    targetPort: 8443
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: MutatingWebhookConfiguration
+metadata:
+  name: ursa-add-label-webhook
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+webhooks:
+- name: add-label.ursa.test
+  clientConfig:
+    service:
+      name: ursa-webhook
+      namespace: ursa-webhook-namespace
+      path: /add-label
+      port: 443
+    caBundle: LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSURGVENDQWYyZ0F3SUJBZ0lVQTkxdkR2TEhBNFI4NGdXN2VHaUhDYnRjdTQwd0RRWUpLb1pJaHZjTkFRRUwKQlFBd0dqRVlNQllHQTFVRUF3d1BkWEp6WVMxM1pXSm9iMjlyTFdOaE1CNFhEVEkyTVRBeE9UQTFNakl3TUZvWApEVE0yTVRBeE5qQTFNakl3TUZvd0dqRVlNQllHQTFVRUF3d1BkWEp6WVMxM1pXSm9iMjlyTFdOaE1JSUJJakFOCkJna3Foa2lHOXcwQkFRRUZBQU9DQVE4QU1JSUJDZ0tDQVFFQXNySWJoa0F3SHNYaXprR3hJRkZpNW05cjByV2cKcHBTNCt2R1RVQlJFcHEybGJQR3pjWWNQTzN6RHJScklPRmdJTVl1bjFLOE00NysyNEZ6MjdVTGptangzdDdvSQpkOVJRMlBUQ3ZNb1NTTkJCRWRQalBLUGhIT013WC9HMmhJdmQ0ZFcxOVQyYVQ5MUVVMHRhM3lramVjZkVTdTFHClNONXBtMHZNVUU1bnhiQVIrVEZteGlJaWNQRWZzUWl6NWduMVRoSXk2Wm9yeEt6ME5MVE9haXBNejNKejB6MVEKc014b1J3NDlqMm9PR0t3eUZQcGl0dkQ1eVB5QzFyZXNnMm5xWUJ1a1htNFlNYmNGWDlLcVl5M1lrTFkrYUVzYwo0eDQ0YTdMWGVpQXFtSGxNWmpkQnJOVFQxSmRPN3BvY05qZWwzRm4rNFBJRGhCRHlneDNzSHhYdm5RSURBUUFCCm8xTXdVVEFkQmdOVkhRNEVGZ1FVZGg2eHQrTkZ0VHFXbUUycVFsbmpHaEVhYU1nd0h3WURWUjBqQkJnd0ZvQVUKZGg2eHQrTkZ0VHFXbUUycVFsbmpHaEVhYU1nd0R3WURWUjBUQVFIL0JBVXdBd0VCL3pBTkJna3Foa2lHOXcwQgpBUXNGQUFPQ0FRRUFYNTAxTlZCSXBXVGxyUG1PSFdUeG03TlJWbU0xWDh2NzFqZlVvWW14NXdUekh0cHRRSkVlCmphK3VlbFQwT3RNeWt2NFVFNVdVNWVmRFg4QWZnQUt4bWd0VXdTdXNXWFRYVWh2dWQ5RTg0bndLUkZ2RnFYdDAKcEZJK2MvcFZNN3lRZXpndGNNUE5xYTl1eDhsL3llbFc5bTFFbFdFRTNQN2FDWnlLcDJWUFZlaTJSYmVHZmZLeQpyNHVMeElMN0lhN1dyY3RuV2ZlUmYyS2FGZU1qZmxXbzhUOFNqYWNZMldPZFJSc2YzZDlEaXgzTmhMWHgwNDBBClBkWmFlbFJCdGlyR1R5RDJyUVUvalp5SUYwMWNYRm9DQWhjNTBJRmF3NDZYeDBSSjlBZEV4L1liWElNWXVVZ2YKbHRJYkV1aDhjM0ZxTklueVRYQ2NnU1M0TzBzL3p6YldlQT09Ci0tLS0tRU5EIENFUlRJRklDQVRFLS0tLS0K
+  rules:
+  - apiGroups:
+    - ''
+    apiVersions:
+    - v1
+    operations:
+    - CREATE
+    - UPDATE
+    resources:
+    - pods
+  namespaceSelector:
+    matchLabels:
+      ursa-webhook: enabled
+  objectSelector:
+    matchLabels:
+      ursa-workload: webhook-victim
+  failurePolicy: Fail
+  sideEffects: None
+  admissionReviewVersions:
+  - v1
+  timeoutSeconds: 5

@@ -1,0 +1,38 @@
+apiVersion: policy.karmada.io/v1alpha1
+kind: ClusterPropagationPolicy
+metadata:
+  name: km-webhook-repro
+spec:
+  resourceSelectors:
+  - apiVersion: v1
+    kind: Namespace
+    name: ursa-webhook-namespace
+  - apiVersion: admissionregistration.k8s.io/v1
+    kind: MutatingWebhookConfiguration
+    name: ursa-add-label-webhook
+  placement:
+    clusterAffinity:
+      clusterNames: [member1, member2]
+---
+apiVersion: policy.karmada.io/v1alpha1
+kind: PropagationPolicy
+metadata:
+  name: km-webhook-repro
+  namespace: ursa-webhook-namespace
+spec:
+  resourceSelectors:
+  - apiVersion: v1
+    kind: Secret
+    name: ursa-webhook-tls
+  - apiVersion: apps/v1
+    kind: Deployment
+    name: ursa-webhook-server
+  - apiVersion: v1
+    kind: Service
+    name: ursa-webhook
+  - apiVersion: v1
+    kind: Pod
+    name: ursa-webhook-victim-add
+  placement:
+    clusterAffinity:
+      clusterNames: [member1, member2]

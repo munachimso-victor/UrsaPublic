@@ -1,0 +1,73 @@
+######## webhook-on-karmada-apiserver  2026-12-04 23:14:25
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    20h
+member2   v1.36.1   Pull   True    20h
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+namespace/ursa-webhook-namespace created
+secret/ursa-webhook-tls created
+deployment.apps/ursa-webhook-server created
+service/ursa-webhook created
+mutatingwebhookconfiguration.admissionregistration.k8s.io/ursa-add-label-webhook created
+clusterpropagationpolicy.policy.karmada.io/km-webhook-repro created
+propagationpolicy.policy.karmada.io/km-webhook-repro created
+
+== the webhook backend runs on member1 and the webhook configuration is there
+$ timeout 120 bash -c 'until kubectl --context kind-member1 -n ursa-webhook-namespace get deploy ursa-webhook-server >/dev/null 2>&1; do sleep 2; done'
+
+$ kubectl --context kind-member1 -n ursa-webhook-namespace rollout status deploy/ursa-webhook-server --timeout=300s
+Waiting for deployment spec update to be observed...
+Waiting for deployment spec update to be observed...
+Waiting for deployment "ursa-webhook-server" rollout to finish: 0 out of 1 new replicas have been updated...
+Waiting for deployment "ursa-webhook-server" rollout to finish: 0 of 1 updated replicas are available...
+deployment "ursa-webhook-server" successfully rolled out
+
+$ kubectl --context kind-member1 get mutatingwebhookconfiguration ursa-add-label-webhook
+NAME                     WEBHOOKS   AGE
+ursa-add-label-webhook   1          57s
+
+== on the Karmada API server the same webhook is live, but its Service has no backend
+$ kubectl --context karmada-apiserver get mutatingwebhookconfiguration ursa-add-label-webhook
+NAME                     WEBHOOKS   AGE
+ursa-add-label-webhook   1          60s
+
+$ kubectl --context karmada-apiserver -n ursa-webhook-namespace get pods
+No resources found in ursa-webhook-namespace namespace.
+
+$ kubectl --context karmada-apiserver -n ursa-webhook-namespace get endpointslices
+No resources found in ursa-webhook-namespace namespace.
+
+== create an ordinary Pod the webhook covers, on the Karmada API server
+$ date +%T; kubectl --context karmada-apiserver apply -f victim_pod.yaml; date +%T
+23:15:31
+Error from server (InternalError): error when creating "victim_pod.yaml": Internal error occurred: failed calling webhook "add-label.ursa.test": failed to call webhook: Post "https://ursa-webhook.ursa-webhook-namespace.svc:443/add-label?timeout=5s": context deadline exceeded
+23:15:38
+
+== the same Pod applied directly on member1: admitted, and the webhook adds its label
+$ kubectl --context kind-member1 apply -f victim_pod.yaml
+pod/ursa-webhook-victim-add created
+
+$ kubectl --context kind-member1 -n ursa-webhook-namespace get pod ursa-webhook-victim-add -o jsonpath='added-label={.metadata.labels.added-label}{"\n"}'
+added-label=yes
+
+== the Karmada API server's admission plugins
+$ kubectl --context kind-karmada-host -n karmada-system get deploy karmada-apiserver -o jsonpath='{.spec.template.spec.containers[0].command}' | tr ',' '\n' | grep -i admission
+"--disable-admission-plugins=StorageObjectInUseProtection
+
+== clean up
+$ kubectl --context kind-member1 delete -f victim_pod.yaml --ignore-not-found
+pod "ursa-webhook-victim-add" deleted from ursa-webhook-namespace namespace
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml --ignore-not-found
+clusterpropagationpolicy.policy.karmada.io "km-webhook-repro" deleted
+propagationpolicy.policy.karmada.io "km-webhook-repro" deleted from ursa-webhook-namespace namespace
+namespace "ursa-webhook-namespace" deleted
+secret "ursa-webhook-tls" deleted from ursa-webhook-namespace namespace
+deployment.apps "ursa-webhook-server" deleted from ursa-webhook-namespace namespace
+service "ursa-webhook" deleted from ursa-webhook-namespace namespace
+mutatingwebhookconfiguration.admissionregistration.k8s.io "ursa-add-label-webhook" deleted
+
