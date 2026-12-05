@@ -30,7 +30,6 @@ Bundle: [km_webhook_hub_repro](https://github.com/munachimso-victor/UrsaPublic/t
 | `seed.yaml` | the webhook and its backend: namespace `ursa-webhook-namespace`; TLS Secret `ursa-webhook-tls` (fixed self-signed test certificate); Deployment `ursa-webhook-server` running Kubernetes' e2e test image `agnhost webhook`, whose `/add-label` handler adds the label `added-label=yes`; Service `ursa-webhook`; `MutatingWebhookConfiguration` `ursa-add-label-webhook` for Pod `CREATE`/`UPDATE` in that namespace, Pods labelled `ursa-workload=webhook-victim` only, `failurePolicy: Fail`, `timeoutSeconds: 5`, the certificate inline as `caBundle` |
 | `policy.yaml` | propagates all of it to `member1` and `member2` (a ClusterPropagationPolicy for the Namespace and the MutatingWebhookConfiguration, a PropagationPolicy for the Secret, Deployment and Service) |
 | `victim_pod.yaml` | an ordinary Pod the webhook covers (label `ursa-workload=webhook-victim`, image `pause`) |
-| `run.sh` | runs steps 2-6 below in one go; `sample_log.txt` is its output |
 
 **1. Set up Karmada** (skip if you have Karmada with two members):
 
