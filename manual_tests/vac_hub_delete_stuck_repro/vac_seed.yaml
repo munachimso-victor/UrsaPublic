@@ -1,0 +1,11 @@
+# Ursa's seed object: a VolumeAttributesClass (cluster-scoped, no finalizers in the manifest).
+apiVersion: storage.k8s.io/v1
+kind: VolumeAttributesClass
+metadata:
+  name: ursa-volumeattributesclass-template
+  labels:
+    app.kubernetes.io/managed-by: ursa-testing
+driverName: rancher.io/local-path
+parameters:
+  iops: '5000'
+  throughput: 250Mi

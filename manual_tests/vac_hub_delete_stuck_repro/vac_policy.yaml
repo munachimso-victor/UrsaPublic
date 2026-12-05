@@ -1,0 +1,15 @@
+# Bind the VolumeAttributesClass to edge-w1-1.
+apiVersion: control.kubestellar.io/v1alpha1
+kind: BindingPolicy
+metadata:
+  name: vac-hub-delete
+spec:
+  clusterSelectors:
+  - matchLabels:
+      name: edge-w1-1
+  downsync:
+  - apiGroup: storage.k8s.io
+    resources:
+    - volumeattributesclasses
+    objectNames:
+    - ursa-volumeattributesclass-template

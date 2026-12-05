@@ -1,0 +1,79 @@
+Manual repro: deleting a VolumeAttributesClass on the WDS never completes: held back by the finalizer the WDS applies
+===========================================================================================================
+
+Self-contained bug submission bundle. All paths below are relative to this folder:
+
+  manual_tests/vac_hub_delete_stuck_repro/
+
+Repro shape:
+  One VolumeAttributesClass (no finalizer in its manifest) bound to edge-w1-1, then deleted on the WDS. The WDS adds
+  kubernetes.io/vac-protection, but its kube-controller-manager does not run volumeattributesclass-protection-controller,
+  so the delete never completes and edge-w1-1 keeps the object. Control: the same object on a plain cluster (edge-w1-2)
+  is deleted within a second. This bundle names the hub kubeflex-w1 and the edges edge-w1-1/2/3, as in the sample log.
+
+Files in this folder
+--------------------
+  REPRO.txt, GITHUB_ISSUE.md, sample_log.txt (the run's terminal log), kubestellar-snapshot-vac.tar.gz (snapshot of that run)
+  install_requirements.sh, setup_kubestellar.sh
+  create-kind-cluster-with-SSL-passthrough.sh, fix-klusterlet-rbac.yaml
+  vac_seed.yaml    (Ursa's seed object: VolumeAttributesClass ursa-volumeattributesclass-template)
+  vac_policy.yaml  (BindingPolicy vac-hub-delete -> edge-w1-1)
+
+
+Step 1 — Host prereqs
+---------------------
+
+  chmod +x install_requirements.sh
+  ./install_requirements.sh
+
+Step 2 — KubeStellar cluster setup
+----------------------------------
+
+  export KUBECONFIG=~/.kube/kubeflex-w1
+  ./setup_kubestellar.sh --name edge-w1 --host-name kubeflex-w1 --port 9444 --kubeconfig ~/.kube/kubeflex-w1
+
+  kubectl --context edge-w1-1 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-2 apply -f fix-klusterlet-rbac.yaml
+  kubectl --context edge-w1-3 apply -f fix-klusterlet-rbac.yaml
+
+  kubectl --context its1 get managedclusters -L name
+
+Step 3 — Create the VolumeAttributesClass on the WDS, bound to edge-w1-1
+------------------------------------------------------------------------
+
+  kubectl --context wds1 apply -f vac_seed.yaml -f vac_policy.yaml
+  kubectl --context edge-w1-1 wait --for=create volumeattributesclass/ursa-volumeattributesclass-template --timeout=120s
+  kubectl --context wds1 get volumeattributesclass ursa-volumeattributesclass-template -o jsonpath='WDS:       finalizers={.metadata.finalizers}{"\n"}'
+
+  Expected: WDS:       finalizers=["kubernetes.io/vac-protection"]
+
+Step 4 — Delete it on the WDS
+-----------------------------
+
+  kubectl --context wds1 delete volumeattributesclass ursa-volumeattributesclass-template --timeout=60s
+  sleep 60
+  kubectl --context wds1 get volumeattributesclass ursa-volumeattributesclass-template -o jsonpath='WDS:       deletionTimestamp={.metadata.deletionTimestamp} finalizers={.metadata.finalizers}{"\n"}'
+  kubectl --context edge-w1-1 get volumeattributesclass ursa-volumeattributesclass-template
+
+  Bug: the delete times out ("timed out waiting for the condition"); the WDS keeps the object with a deletionTimestamp
+  and the vac-protection finalizer; edge-w1-1 still has it.
+
+  Optional: the WDS's kube-controller-manager controller list (no volumeattributesclass-protection-controller)
+  kubectl --context kind-kubeflex-w1 -n wds1-system get deploy kube-controller-manager -o jsonpath='{.spec.template.spec.containers[0].command}' | grep -o -- '--controllers=[^\"]*'
+
+Step 5 — Control: the same object on a plain cluster
+----------------------------------------------------
+
+  kubectl --context edge-w1-2 apply -f vac_seed.yaml
+  kubectl --context edge-w1-2 get volumeattributesclass ursa-volumeattributesclass-template -o jsonpath='edge-w1-2: finalizers={.metadata.finalizers}{"\n"}'
+  kubectl --context edge-w1-2 delete volumeattributesclass ursa-volumeattributesclass-template --timeout=60s
+
+  Expected: the same finalizer is added and the delete completes within a second.
+
+Clean up
+--------
+
+  # removing the finalizer by hand lets the delete finish; KubeStellar then removes the edge copy
+  kubectl --context wds1 patch volumeattributesclass ursa-volumeattributesclass-template --type=merge -p '{"metadata":{"finalizers":null}}'
+  kubectl --context edge-w1-1 wait --for=delete volumeattributesclass/ursa-volumeattributesclass-template --timeout=120s
+  kubectl --context wds1 delete -f vac_policy.yaml
