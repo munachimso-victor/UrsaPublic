@@ -1,0 +1,30 @@
+# A PVC as the Grafana Helm chart renders it (persistence.finalizers defaults to kubernetes.io/pvc-protection),
+# plus a control PVC without the finalizer.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: km-repro
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: km-pvc
+  namespace: km-repro
+  finalizers:
+  - kubernetes.io/pvc-protection
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Mi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: km-pvc-control
+  namespace: km-repro
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Mi

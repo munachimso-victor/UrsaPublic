@@ -1,0 +1,65 @@
+######## pvc-protection  2026-12-04 20:01:48
+$ karmadactl version
+karmadactl version: version.Info{GitVersion:"v1.19.1", GitCommit:"c64ba38cf7083c99bedaeed6acbdd1a8597fded1", GitShortCommit:"c64ba38", GitTreeState:"clean", BuildDate:"2026-10-31T08:48:45Z", GoVersion:"go1.26.7", Compiler:"gc", Platform:"linux/amd64"}
+
+$ kubectl --context karmada-apiserver get clusters
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    17h
+member2   v1.36.1   Pull   True    17h
+
+$ kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+namespace/km-repro created
+persistentvolumeclaim/km-pvc created
+persistentvolumeclaim/km-pvc-control created
+propagationpolicy.policy.karmada.io/km-pvc-repro created
+
+$ timeout 120 bash -c 'until kubectl --context kind-member1 -n km-repro get pvc km-pvc km-pvc-control >/dev/null 2>&1; do sleep 2; done'; kubectl --context kind-member1 -n km-repro get pvc -o custom-columns=NAME:.metadata.name,FINALIZERS:.metadata.finalizers
+NAME             FINALIZERS
+km-pvc           [kubernetes.io/pvc-protection]
+km-pvc-control   [kubernetes.io/pvc-protection]
+
+$ timeout 120 bash -c 'until kubectl --context kind-member2 -n km-repro get pvc km-pvc km-pvc-control >/dev/null 2>&1; do sleep 2; done'; kubectl --context kind-member2 -n km-repro get pvc -o custom-columns=NAME:.metadata.name,FINALIZERS:.metadata.finalizers
+NAME             FINALIZERS
+km-pvc           [kubernetes.io/pvc-protection]
+km-pvc-control   [kubernetes.io/pvc-protection]
+
+$ kubectl --context karmada-apiserver -n km-repro get pvc -o custom-columns=NAME:.metadata.name,FINALIZERS:.metadata.finalizers
+NAME             FINALIZERS
+km-pvc           [kubernetes.io/pvc-protection]
+km-pvc-control   <none>
+
+== delete both PVCs on the Karmada API server
+$ date +%T; kubectl --context karmada-apiserver -n km-repro delete pvc km-pvc km-pvc-control --timeout=60s; date +%T
+20:01:52
+persistentvolumeclaim "km-pvc" deleted from km-repro namespace
+persistentvolumeclaim "km-pvc-control" deleted from km-repro namespace
+error: timed out waiting for the condition on persistentvolumeclaims/km-pvc
+20:02:52
+
+$ kubectl --context karmada-apiserver -n km-repro get pvc -o custom-columns=NAME:.metadata.name,DELETING:.metadata.deletionTimestamp,FINALIZERS:.metadata.finalizers
+NAME     DELETING               FINALIZERS
+km-pvc   2026-12-05T02:01:52Z   [kubernetes.io/pvc-protection]
+
+$ kubectl --context kind-member1 -n km-repro get pvc -o custom-columns=NAME:.metadata.name,DELETING:.metadata.deletionTimestamp,FINALIZERS:.metadata.finalizers
+NAME     DELETING   FINALIZERS
+km-pvc   <none>     [kubernetes.io/pvc-protection]
+
+$ kubectl --context kind-member2 -n km-repro get pvc -o custom-columns=NAME:.metadata.name,DELETING:.metadata.deletionTimestamp,FINALIZERS:.metadata.finalizers
+NAME     DELETING   FINALIZERS
+km-pvc   <none>     [kubernetes.io/pvc-protection]
+
+== the Karmada kube-controller-manager's controllers
+$ kubectl --context kind-karmada-host -n karmada-system get deploy kube-controller-manager -o jsonpath='{.spec.template.spec.containers[0].command}' | grep -o -- '--controllers=[^\"]*'
+--controllers=namespace,garbagecollector,serviceaccount-token,ttl-after-finished,bootstrapsigner,tokencleaner,csrcleaner,csrsigning,clusterrole-aggregation
+
+== clean up: removing the finalizer by hand lets the delete finish, and the member copies go too
+$ kubectl --context karmada-apiserver -n km-repro patch pvc km-pvc --type=merge -p '{"metadata":{"finalizers":null}}'
+persistentvolumeclaim/km-pvc patched
+
+$ kubectl --context kind-member1 wait --for=delete -n km-repro pvc/km-pvc --timeout=120s
+persistentvolumeclaim/km-pvc condition met
+
+$ kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml --ignore-not-found
+propagationpolicy.policy.karmada.io "km-pvc-repro" deleted from km-repro namespace
+namespace "km-repro" deleted
+
