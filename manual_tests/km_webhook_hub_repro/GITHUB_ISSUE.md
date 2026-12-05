@@ -22,31 +22,98 @@ The webhook configuration is stored and propagated like any other resource and e
 
 **How to reproduce it (as minimally and precisely as possible)**:
 
-Bundle: [km_webhook_hub_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/km_webhook_hub_repro) (`seed.yaml`, `policy.yaml`, `victim_pod.yaml`, `setup_karmada.sh`, `run.sh`, `sample_log.txt`).
+Bundle: [km_webhook_hub_repro](https://github.com/munachimso-victor/UrsaPublic/tree/main/manual_tests/km_webhook_hub_repro). Files:
 
-`seed.yaml`: a namespace, a TLS Secret with a fixed self-signed test certificate, the webhook backend (Kubernetes' e2e test image `agnhost webhook`, whose `/add-label` handler adds the label `added-label=yes`) and its Service, and a `MutatingWebhookConfiguration` for Pod `CREATE`/`UPDATE` in that namespace for Pods labelled `ursa-workload=webhook-victim` (`failurePolicy: Fail`, timeout 5 s). `policy.yaml` propagates them to `member1` and `member2`.
+| file | content |
+|---|---|
+| `setup_karmada.sh` | Karmada v1.19.1 on a Kind host cluster (`karmadactl init`) with two Kind members `member1` and `member2` registered in Pull mode; writes `$HOME/.kube/karmada-repro.config` |
+| `seed.yaml` | the webhook and its backend: namespace `ursa-webhook-namespace`; TLS Secret `ursa-webhook-tls` (fixed self-signed test certificate); Deployment `ursa-webhook-server` running Kubernetes' e2e test image `agnhost webhook`, whose `/add-label` handler adds the label `added-label=yes`; Service `ursa-webhook`; `MutatingWebhookConfiguration` `ursa-add-label-webhook` for Pod `CREATE`/`UPDATE` in that namespace, Pods labelled `ursa-workload=webhook-victim` only, `failurePolicy: Fail`, `timeoutSeconds: 5`, the certificate inline as `caBundle` |
+| `policy.yaml` | propagates all of it to `member1` and `member2` (a ClusterPropagationPolicy for the Namespace and the MutatingWebhookConfiguration, a PropagationPolicy for the Secret, Deployment and Service) |
+| `victim_pod.yaml` | an ordinary Pod the webhook covers (label `ursa-workload=webhook-victim`, image `pause`) |
+| `run.sh` | runs steps 2-6 below in one go; `sample_log.txt` is its output |
+
+**1. Set up Karmada** (skip if you have Karmada with two members):
 
 ```bash
-./setup_karmada.sh                                   # Karmada v1.19.1, two Kind members, Pull mode
+./setup_karmada.sh
 export KUBECONFIG=$HOME/.kube/karmada-repro.config
-kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
-kubectl --context kind-member1 -n ursa-webhook-namespace rollout status deploy/ursa-webhook-server --timeout=300s
+kubectl --context karmada-apiserver get clusters
+```
+```
+NAME      VERSION   MODE   READY   AGE
+member1   v1.36.1   Pull   True    20h
+member2   v1.36.1   Pull   True    20h
+```
 
+**2. Create the webhook, its backend and the policies on the Karmada API server:**
+
+```bash
+kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml
+```
+```
+namespace/ursa-webhook-namespace created
+secret/ursa-webhook-tls created
+deployment.apps/ursa-webhook-server created
+service/ursa-webhook created
+mutatingwebhookconfiguration.admissionregistration.k8s.io/ursa-add-label-webhook created
+clusterpropagationpolicy.policy.karmada.io/km-webhook-repro created
+propagationpolicy.policy.karmada.io/km-webhook-repro created
+```
+
+**3. On the member, the webhook works as intended:** Karmada propagated the backend and the configuration, and the backend runs there.
+
+```bash
+kubectl --context kind-member1 -n ursa-webhook-namespace rollout status deploy/ursa-webhook-server --timeout=300s
+kubectl --context kind-member1 get mutatingwebhookconfiguration ursa-add-label-webhook
+```
+```
+deployment "ursa-webhook-server" successfully rolled out
+NAME                     WEBHOOKS   AGE
+ursa-add-label-webhook   1          57s
+```
+
+**4. On the Karmada API server, the same webhook configuration is live, but nothing serves it:** the Karmada API server runs no workloads, so the Deployment has no Pod and the Service has no endpoints there.
+
+```bash
+kubectl --context karmada-apiserver get mutatingwebhookconfiguration ursa-add-label-webhook
 kubectl --context karmada-apiserver -n ursa-webhook-namespace get pods
+kubectl --context karmada-apiserver -n ursa-webhook-namespace get endpointslices
+```
+```
+NAME                     WEBHOOKS   AGE
+ursa-add-label-webhook   1          60s
+No resources found in ursa-webhook-namespace namespace.
+No resources found in ursa-webhook-namespace namespace.
+```
+
+**5. Create a Pod the webhook covers on the Karmada API server, to propagate it: refused.** The Karmada API server calls the webhook itself, waits the 5 s timeout and, with `failurePolicy: Fail`, rejects the Pod. The Pod is never stored, so it is never propagated.
+
+```bash
 kubectl --context karmada-apiserver apply -f victim_pod.yaml
+```
+```
+Error from server (InternalError): error when creating "victim_pod.yaml": Internal error occurred: failed calling webhook "add-label.ursa.test": failed to call webhook: Post "https://ursa-webhook.ursa-webhook-namespace.svc:443/add-label?timeout=5s": context deadline exceeded
+```
+
+**6. The same Pod applied directly on `member1`: admitted, and the webhook adds its label.** This is the behaviour the propagated webhook is meant to have.
+
+```bash
 kubectl --context kind-member1 apply -f victim_pod.yaml
 kubectl --context kind-member1 -n ursa-webhook-namespace get pod ursa-webhook-victim-add -o jsonpath='added-label={.metadata.labels.added-label}{"\n"}'
 ```
-
 ```
-deployment "ursa-webhook-server" successfully rolled out
-No resources found in ursa-webhook-namespace namespace.
-Error from server (InternalError): error when creating "victim_pod.yaml": Internal error occurred: failed calling webhook "add-label.ursa.test": failed to call webhook: Post "https://ursa-webhook.ursa-webhook-namespace.svc:443/add-label?timeout=5s": context deadline exceeded
 pod/ursa-webhook-victim-add created
 added-label=yes
 ```
 
-The backend runs on `member1`, the Karmada API server has no Pod behind the Service, the Pod is refused on the Karmada API server, and the same Pod is admitted on `member1` with the webhook's label. Clean up: `kubectl --context kind-member1 delete -f victim_pod.yaml`, then `kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml`.
+Which Pods are affected depends on the webhook's rules and selectors: here only Pods labelled `ursa-workload=webhook-victim` in one namespace; a propagated webhook that matches every Pod (e.g. sidecar injection, policy engines) with `failurePolicy: Fail` blocks every Pod it matches on the Karmada API server. The webhook admission plugins of the Karmada API server are enabled (`karmada-apiserver` only has `--disable-admission-plugins=StorageObjectInUseProtection`).
+
+**Clean up:**
+
+```bash
+kubectl --context kind-member1 delete -f victim_pod.yaml
+kubectl --context karmada-apiserver delete -f policy.yaml -f seed.yaml
+```
 
 **Anything else we need to know?**:
 
