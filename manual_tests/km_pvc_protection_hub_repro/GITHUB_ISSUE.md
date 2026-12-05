@@ -30,16 +30,20 @@ export KUBECONFIG=$HOME/.kube/karmada-repro.config
 kubectl --context karmada-apiserver apply -f seed.yaml -f policy.yaml   # km-pvc (with the finalizer), km-pvc-control (without)
 kubectl --context karmada-apiserver -n km-repro delete pvc km-pvc km-pvc-control --timeout=60s
 for c in karmada-apiserver kind-member1 kind-member2; do
+  echo "== $c"
   kubectl --context $c -n km-repro get pvc -o custom-columns=NAME:.metadata.name,DELETING:.metadata.deletionTimestamp,FINALIZERS:.metadata.finalizers
 done
 ```
 
 ```
 error: timed out waiting for the condition on persistentvolumeclaims/km-pvc
+== karmada-apiserver
 NAME     DELETING               FINALIZERS
 km-pvc   2026-12-05T02:01:52Z   [kubernetes.io/pvc-protection]
+== kind-member1
 NAME     DELETING   FINALIZERS
 km-pvc   <none>     [kubernetes.io/pvc-protection]
+== kind-member2
 NAME     DELETING   FINALIZERS
 km-pvc   <none>     [kubernetes.io/pvc-protection]
 ```
